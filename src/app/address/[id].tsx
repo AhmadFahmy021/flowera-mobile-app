@@ -1,7 +1,7 @@
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { router, useLocalSearchParams } from 'expo-router';
 import React, { useCallback, useState } from 'react';
-import { Alert, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, Alert, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 
 import {
   Card,
@@ -16,8 +16,18 @@ import {
   SelectField,
   sharedStyles,
 } from '@/components/ui/kit';
+import { MapPicker } from '@/components/ui/map-picker';
 import { Colors, Fonts, Radius } from '@/constants/theme';
 import { createAddress, getAddress, searchDestinations, updateAddress } from '@/data/account';
+import {
+  currentPointOrNull,
+  locatedAddressPatch,
+  locateAddress,
+  LocationError,
+  resolveCoordinates,
+  type Coordinates,
+} from '@/data/location';
+import { resolveRegions } from '@/data/regions';
 import { useRegionCascade } from '@/hooks/use-region-cascade';
 import { useAsyncData } from '@/hooks/use-async-data';
 import type { AddressInput, ShippingDestination } from '@/types/models';
@@ -47,7 +57,14 @@ export default function AddressFormScreen(): React.JSX.Element {
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<ShippingDestination[]>([]);
   const [searching, setSearching] = useState(false);
+  /** Label proses yang sedang berjalan; `null` berarti tombol bisa ditekan. */
+  const [busy, setBusy] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [mapOpen, setMapOpen] = useState(false);
+  /** Titik awal peta; dibekukan saat peta dibuka supaya dokumen tidak dimuat ulang. */
+  const [mapCenter, setMapCenter] = useState<Coordinates | null>(null);
+  /** Titik yang terakhir dipakai, untuk membuka peta kembali di tempat yang sama. */
+  const [lastPoint, setLastPoint] = useState<Coordinates | null>(null);
 
   const form: AddressInput = {
     ...EMPTY,
@@ -90,7 +107,18 @@ export default function AddressFormScreen(): React.JSX.Element {
     }
   };
 
-  const chooseDestination = (destination: ShippingDestination): void => {
+  /**
+   * Memakai satu hasil pencarian kurir.
+   *
+   * Data kurir dan daftar wilayah memakai ejaan berbeda ("BANDUNG" vs "Kota
+   * Bandung"), jadi nama kurir ditulis dulu supaya form langsung berubah, lalu
+   * diselaraskan ke nama kanonik daftar wilayah. Tanpa penyelarasan, dropdown
+   * tidak punya opsi yang cocok dan tampak kosong walaupun form sudah terisi.
+   * Id kelurahan selalu diambil dari daftar wilayah, sama seperti pilihan manual.
+   */
+  const chooseDestination = async (destination: ShippingDestination): Promise<void> => {
+    setResults([]);
+    setQuery('');
     setDraft((current) => ({
       ...current,
       province_name: destination.province_name,
@@ -98,10 +126,23 @@ export default function AddressFormScreen(): React.JSX.Element {
       district_name: destination.district_name,
       subdistrict_name: destination.subdistrict_name,
       zip_code: destination.zip_code,
-      subdistrict_id: String(destination.id),
+      subdistrict_id: '',
     }));
-    setResults([]);
-    setQuery('');
+
+    setBusy('Menyelaraskan wilayah...');
+    try {
+      const resolved = await resolveRegions({
+        province: destination.province_name,
+        city: destination.city_name,
+        district: destination.district_name,
+        village: destination.subdistrict_name,
+      });
+      setDraft((current) => ({ ...current, ...resolved }));
+    } catch {
+      // Nama kurir tetap dipakai; pengguna bisa memilih ulang dari dropdown.
+    } finally {
+      setBusy(null);
+    }
   };
 
   const save = async (): Promise<void> => {
@@ -124,6 +165,115 @@ export default function AddressFormScreen(): React.JSX.Element {
       setSaving(false);
     }
   };
+
+  /**
+   * Menulis satu titik hasil geocode ke form.
+   *
+   * Semua field wilayah ditulis sekaligus dari satu hasil, supaya dropdown
+   * tidak pernah menampilkan campuran dua sumber (mis. kota dari peta dan
+   * kelurahan dari pencarian lama).
+   */
+  const applyPoint = async (point: Coordinates): Promise<void> => {
+    const located = await resolveCoordinates(point);
+    setDraft((current) => ({ ...current, ...locatedAddressPatch(located) }));
+    setLastPoint(point);
+    setResults([]);
+    setQuery('');
+
+    const { regions } = located;
+    const filled = [
+      regions.province_name,
+      regions.city_name,
+      regions.district_name,
+      regions.subdistrict_name,
+    ].filter(Boolean);
+
+    Alert.alert(
+      'Alamat terisi',
+      filled.length > 0
+        ? [located.address, filled.join(' / '), located.zipCode ? `Kode pos ${located.zipCode}` : null]
+            .filter(Boolean)
+            .join('\n')
+        : `${located.address}\nWilayah tidak dikenali. Pilih provinsi sampai kelurahan secara manual.`
+    );
+  };
+
+  /** Alamat dari posisi sekarang. */
+  const fillFromCurrentLocation = async (): Promise<void> => {
+    setBusy('Mengambil lokasi...');
+    try {
+      const located = await locateAddress();
+      setDraft((current) => ({ ...current, ...locatedAddressPatch(located) }));
+      setLastPoint(located.coordinates);
+      setResults([]);
+      setQuery('');
+
+      const { regions } = located;
+      const filled = [
+        regions.province_name,
+        regions.city_name,
+        regions.district_name,
+        regions.subdistrict_name,
+      ].filter(Boolean);
+
+      Alert.alert(
+        'Alamat terisi',
+        filled.length > 0
+          ? [located.address, filled.join(' / '), located.zipCode ? `Kode pos ${located.zipCode}` : null]
+              .filter(Boolean)
+              .join('\n')
+          : `${located.address}\nWilayah tidak dikenali. Pilih provinsi sampai kelurahan secara manual.`
+      );
+    } catch (caught) {
+      Alert.alert(
+        'Lokasi gagal dipakai',
+        caught instanceof LocationError || caught instanceof Error
+          ? caught.message
+          : 'Coba lagi.'
+      );
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  /**
+   * Membuka peta di titik terakhir, atau di sekitar pengguna.
+   *
+   * Titik pusat dibekukan selama peta tampil: dokumen peta dimuat ulang setiap
+   * `center` berubah, dan pusat yang bergerak sendiri akan menghapus titik yang
+   * sedang dipilih pengguna.
+   */
+  const openMap = async (): Promise<void> => {
+    if (lastPoint) {
+      setMapCenter(lastPoint);
+      setMapOpen(true);
+      return;
+    }
+
+    setBusy('Menyiapkan peta...');
+    try {
+      setMapCenter(await currentPointOrNull());
+      setMapOpen(true);
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const pickOnMap = async (point: Coordinates): Promise<void> => {
+    setMapOpen(false);
+    setBusy('Mengisi alamat...');
+    try {
+      await applyPoint(point);
+    } catch (caught) {
+      Alert.alert(
+        'Alamat gagal diisi',
+        caught instanceof Error ? caught.message : 'Coba lagi.'
+      );
+    } finally {
+      setBusy(null);
+    }
+  };
+
 
   return (
     <View style={styles.screen}>
@@ -170,6 +320,35 @@ export default function AddressFormScreen(): React.JSX.Element {
           <Text style={sharedStyles.muted}>
             Pilih wilayah berurutan lalu isi kode pos. Ongkir dihitung dari kode pos.
           </Text>
+          {/*
+            Dua cara mengisi wilayah: dari posisi sekarang, atau dengan menunjuk
+            titik di peta. Keduanya melewati reverse geocode yang sama, jadi hasil
+            yang masuk ke form selalu berbentuk sama.
+          */}
+          <View style={styles.actionRow}>
+            <TouchableOpacity
+              style={[styles.actionButton, busy ? styles.actionBusy : null]}
+              onPress={() => void fillFromCurrentLocation()}
+              disabled={Boolean(busy)}
+              activeOpacity={0.8}>
+              {busy === 'Mengambil lokasi...' ? (
+                <ActivityIndicator size="small" color={Colors.primary} />
+              ) : (
+                <MaterialIcons name="my-location" size={18} color={Colors.primary} />
+              )}
+              <Text style={styles.actionLabel}>Lokasi saat ini</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={[styles.actionButton, busy ? styles.actionBusy : null]}
+              onPress={() => void openMap()}
+              disabled={Boolean(busy)}
+              activeOpacity={0.8}>
+              <MaterialIcons name="map" size={18} color={Colors.primary} />
+              <Text style={styles.actionLabel}>Pilih lewat peta</Text>
+            </TouchableOpacity>
+          </View>
+          {busy ? <LoadingView label={busy} /> : null}
+
           <View style={styles.searchRow}>
             <View style={{ flex: 1 }}>
               <Field
@@ -193,7 +372,7 @@ export default function AddressFormScreen(): React.JSX.Element {
             <TouchableOpacity
               key={destination.id}
               style={styles.result}
-              onPress={() => chooseDestination(destination)}
+              onPress={() => void chooseDestination(destination)}
               activeOpacity={0.8}>
               <MaterialIcons name="place" size={18} color={Colors.primary} />
               <View style={{ flex: 1 }}>
@@ -260,12 +439,37 @@ export default function AddressFormScreen(): React.JSX.Element {
           />
         ) : null}
       </PageScroll>
+
+      <MapPicker
+        visible={mapOpen}
+        center={mapCenter}
+        confirmLabel="Pakai titik ini"
+        hint="Geser pin atau ketuk peta untuk menandai alamat pengiriman."
+        onCancel={() => setMapOpen(false)}
+        onConfirm={(point) => void pickOnMap(point)}
+      />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: Colors.background },
+  actionRow: { flexDirection: 'row', gap: 8 },
+  actionButton: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingVertical: 11,
+    paddingHorizontal: 10,
+    borderRadius: Radius.md,
+    borderWidth: 1,
+    borderColor: Colors.primary,
+    backgroundColor: Colors.primaryContainer,
+  },
+  actionBusy: { opacity: 0.6 },
+  actionLabel: { fontFamily: Fonts.bodySemiBold, fontSize: 12, color: Colors.primary },
   searchRow: { flexDirection: 'row', alignItems: 'flex-end', gap: 8 },
   searchButton: {
     width: 44,

@@ -7,6 +7,7 @@ import {
   getVillages,
   type RegionOption,
 } from '@/data/regions';
+import { regionNameScore } from '@/utils/region-match';
 
 export interface RegionNames {
   province_name?: string;
@@ -43,6 +44,28 @@ const EMPTY_STATE: ListsState = {
 };
 
 /**
+ * Skor minimum agar isi form dianggap memilih salah satu opsi.
+ *
+ * Sama dengan ambang `resolveRegions`: nama boleh berbeda prefiks jenis wilayah
+ * ("BANDUNG" vs "Kota Bandung"), tetapi bukan wilayah lain.
+ */
+const SELECT_MATCH_SCORE = 84;
+
+/** Opsi yang paling mirip dengan nama terpilih; nama persis belum tentu ada. */
+function matchOption(options: RegionOption[], name?: string): RegionOption | undefined {
+  if (!name?.trim()) return undefined;
+
+  let best: { option: RegionOption; score: number } | null = null;
+  for (const option of options) {
+    const score = regionNameScore(name, option.name);
+    if (score >= SELECT_MATCH_SCORE && (!best || score > best.score)) {
+      best = { option, score };
+    }
+  }
+  return best?.option;
+}
+
+/**
  * Keeps four level lists in sync with the selected names.
  *
  * Nama adalah sumber kebenaran (backend menyimpan nama, bukan id wilayah), jadi
@@ -51,6 +74,10 @@ const EMPTY_STATE: ListsState = {
  * Setiap daftar menyimpan id induk yang sedang dimuat (`citiesKey` dan
  * seterusnya), sehingga daftar anak otomatis dianggap kosong saat induknya
  * berubah tanpa perlu `setState` di badan effect.
+ *
+ * Nama dicocokkan dengan skor, bukan persis: tombol "pakai lokasi" dan peta
+ * mengisi wilayah dari geocoder yang bisa menulis "Kota Bandung" atau
+ * "BANDUNG", sedangkan daftar wilayah memakai ejaan sendiri.
  */
 export function useRegionCascade(
   names: RegionNames,
@@ -66,16 +93,16 @@ export function useRegionCascade(
 } {
   const [state, setState] = useState<ListsState>(EMPTY_STATE);
 
-  const provinceId = state.provinces.find((item) => item.name === names.province_name)?.id;
-  const cityId = state.cities.find((item) => item.name === names.city_name)?.id;
-  const districtId = state.districts.find((item) => item.name === names.district_name)?.id;
+  const provinceId = matchOption(state.provinces, names.province_name)?.id;
+  const cityId = matchOption(state.cities, names.city_name)?.id;
+  const districtId = matchOption(state.districts, names.district_name)?.id;
 
   const cities = state.citiesKey !== null && state.citiesKey === provinceId ? state.cities : [];
   const districts =
     state.districtsKey !== null && state.districtsKey === cityId ? state.districts : [];
   const villages =
     state.villagesKey !== null && state.villagesKey === districtId ? state.villages : [];
-  const villageId = villages.find((item) => item.name === names.subdistrict_name)?.id ?? null;
+  const villageId = matchOption(villages, names.subdistrict_name)?.id ?? null;
 
   useEffect(() => {
     if (state.provincesLoaded) return;

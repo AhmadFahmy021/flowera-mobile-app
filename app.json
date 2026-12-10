@@ -51,6 +51,12 @@
           "cameraPermission": "Flowera memakai kamera untuk memotret foto profil kamu.",
           "microphonePermission": false
         }
+      ],
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Flowera memakai lokasi kamu untuk mengisi alamat pengiriman."
+        }
       ]
     ],
     "experiments": {

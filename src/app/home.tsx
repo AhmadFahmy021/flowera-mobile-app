@@ -50,7 +50,7 @@ const SEARCH_DEBOUNCE_MS = 300;
 
 const NAV_ITEMS: NavItem[] = [
   { key: 'home', icon: 'home', label: 'Home' },
-  { key: 'orders', icon: 'shopping-bag', label: 'Orders' },
+  { key: 'orders', icon: 'shopping-bag', label: 'Pesanan' },
   { key: 'profile', icon: 'person', label: 'Profile' },
 ];
 
@@ -59,8 +59,7 @@ const NO_PRODUCTS: HomeProduct[] = [];
 export default function HomeScreen(): React.JSX.Element {
   const insets = useSafeAreaInsets();
   const { width: windowWidth } = useWindowDimensions();
-  const { session } = useAuth();
-  const isAuthenticated = session !== null;
+  const { isAuthenticated } = useAuth();
 
   const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const catalogOffset = useRef<number>(0);
@@ -162,7 +161,7 @@ export default function HomeScreen(): React.JSX.Element {
       return;
     }
     if (key === 'orders') {
-      router.push('/test');
+      router.push('/orders');
       return;
     }
     router.push('/profile');

@@ -1,449 +1,333 @@
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
+import * as Device from 'expo-device';
+import { Image } from 'expo-image';
+import * as ImagePicker from 'expo-image-picker';
 import { router, useFocusEffect } from 'expo-router';
 import React, { useCallback, useState } from 'react';
 import {
   ActivityIndicator,
-  ScrollView,
+  Alert,
+  Platform,
   StyleSheet,
   Text,
   TouchableOpacity,
   View,
 } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import {
-  Colors,
-  Fonts,
-  MarginMobile,
-  Radius,
-  ShadowSoft,
-  StackLg,
-  StackMd,
-  StackSm,
-} from '@/constants/theme';
+import { Card, PageScroll, Pill, ScreenHeader, sharedStyles } from '@/components/ui/kit';
+import { resolveAssetUrl } from '@/constants/api';
 import { Colors, Fonts, Radius } from '@/constants/theme';
 import { roleLabel, useAuth } from '@/contexts/auth-context';
+import { getProfile } from '@/data/account';
+import { useAsyncData } from '@/hooks/use-async-data';
+import { formatIsoDate } from '@/utils/date';
 
-type InfoRow = {
+type MenuItem = {
   icon: keyof typeof MaterialIcons.glyphMap;
   label: string;
-  value: string;
+  description: string;
+  route: string;
 };
 
 export default function ProfileScreen(): React.JSX.Element {
-  const insets = useSafeAreaInsets();
-  const { user, profile, signOut } = useAuth();
-  const [confirmingLogout, setConfirmingLogout] = useState(false);
+  const { user, profile, roles, signOut, updateAvatar } = useAuth();
   const [signingOut, setSigningOut] = useState(false);
-  const [logoutError, setLogoutError] = useState<string | null>(null);
+  const [uploadingAvatar, setUploadingAvatar] = useState(false);
 
-  const handleBack = (): void => {
-    if (router.canGoBack()) {
-      router.back();
+  // Tanggal lahir dan tempat lahir hanya ada di `/user/profile/detail`, dan
+  // nomor HP di sana sudah menyertakan sinkronisasi terbaru dari form edit.
+  // Dimuat ulang setiap layar difokuskan agar data tidak basi.
+  const load = useCallback(() => getProfile(), []);
+  const { data: detail, reload } = useAsyncData(load);
+
+  useFocusEffect(
+    useCallback(() => {
+      void reload();
+    }, [reload])
+  );
+
+  const isSeller = roles.includes('seller') || roles.includes('admin');
+  const isAdmin = roles.includes('admin');
+  const avatar = resolveAssetUrl(profile?.avatar_url ?? user?.avatar ?? null);
+  const phone = detail?.no_hp ?? profile?.phone_number ?? null;
+  const birthDate = formatIsoDate(detail?.birth_date);
+  const birthPlace = detail?.birth_place?.trim() || null;
+
+  const menu: MenuItem[] = [
+    { icon: 'receipt-long', label: 'Pesanan Saya', description: 'Lacak dan konfirmasi pesanan', route: '/orders' },
+    { icon: 'location-on', label: 'Alamat Pengiriman', description: 'Kelola alamat penerima', route: '/addresses' },
+    { icon: 'edit', label: 'Edit Profil', description: 'Data diri dan nomor HP', route: '/profile-edit' },
+    { icon: 'lock-outline', label: 'Ubah Password', description: 'Amankan akun kamu', route: '/password' },
+  ];
+
+  if (isSeller) {
+    menu.push({
+      icon: 'storefront',
+      label: 'Toko Saya',
+      description: 'Kelola toko, produk, dan pesanan',
+      route: '/seller',
+    });
+  }
+  if (isAdmin) {
+    menu.push({
+      icon: 'admin-panel-settings',
+      label: 'Panel Admin',
+      description: 'Kelola pengguna, kategori, dan pesanan',
+      route: '/admin',
+    });
+  }
+
+  const saveAvatar = async (uri: string): Promise<void> => {
+    setUploadingAvatar(true);
+    try {
+      await updateAvatar(uri);
+    } catch (caught) {
+      Alert.alert(
+        'Gagal menyimpan foto',
+        caught instanceof Error ? caught.message : 'Coba lagi sebentar lagi.'
+      );
+    } finally {
+      setUploadingAvatar(false);
+    }
+  };
+
+  const pickFromGallery = async (): Promise<void> => {
+    const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (!permission.granted) {
+      Alert.alert(
+        'Izin galeri dibutuhkan',
+        permission.canAskAgain
+          ? 'Flowera perlu izin galeri untuk memilih foto profil.'
+          : 'Izin galeri sudah ditolak permanen. Aktifkan lewat pengaturan perangkat.'
+      );
       return;
     }
-    router.replace('/home');
+
+    const result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ['images'],
+      allowsEditing: true,
+      aspect: [1, 1],
+      quality: 0.8,
+    });
+
+    const picked = result.canceled ? null : result.assets[0];
+    if (picked) await saveAvatar(picked.uri);
   };
 
-  const handleLogout = async (): Promise<void> => {
-    setLogoutError(null);
-    setSigningOut(true);
-    try {
-      await signOut();
-      // Guard di _layout otomatis mengalihkan ke /login setelah sesi hilang.
-      router.replace('/login');
-    } catch (error) {
-      setLogoutError(
-        error instanceof Error ? error.message : 'Gagal keluar. Silakan coba lagi.'
-      );
-      setSigningOut(false);
+  const changeAvatar = (): void => {
+    if (uploadingAvatar) return;
+
+    // `Alert` di react-native-web tidak menampilkan apa pun (no-op), jadi di web
+    // pilihan sumber diganti langsung ke galeri.
+    if (Platform.OS === 'web') {
+      void pickFromGallery();
+      return;
     }
+
+    Alert.alert('Ubah foto profil', 'Pilih sumber foto baru', [
+      { text: 'Kamera', onPress: () => router.push('/avatar-camera') },
+      { text: 'Galeri', onPress: () => void pickFromGallery() },
+      { text: 'Batal', style: 'cancel' },
+    ]);
   };
 
-  const displayName = profile?.name ?? user?.email?.split('@')[0] ?? 'Pengguna';
-  const displayEmail = user?.email ?? '-';
-  const displayRole = profile ? roleLabel(profile.role) : 'Customer';
-
-  const infoRows: InfoRow[] = user
-    ? [
-        { icon: 'mail', label: 'Email', value: displayEmail },
-        { icon: 'badge', label: 'Peran', value: displayRole },
-        {
-          icon: 'call',
-          label: 'Nomor Telepon',
-          value: profile?.phone_number ?? 'Belum diisi',
+  const handleLogout = (): void => {
+    Alert.alert('Keluar akun', 'Yakin ingin keluar dari Flowera?', [
+      { text: 'Batal', style: 'cancel' },
+      {
+        text: 'Keluar',
+        style: 'destructive',
+        onPress: () => {
+          void (async () => {
+            setSigningOut(true);
+            try {
+              await signOut();
+              router.replace('/login');
+            } catch (caught) {
+              setSigningOut(false);
+              Alert.alert('Gagal keluar', caught instanceof Error ? caught.message : 'Coba lagi.');
+            }
+          })();
         },
-        { icon: 'verified-user', label: 'Status', value: 'Aktif' },
-      ]
-    : [];
+      },
+    ]);
+  };
 
   return (
     <View style={styles.screen}>
-      <View style={[styles.header, { paddingTop: insets.top + 12 }]}>
-        <TouchableOpacity
-          style={styles.backButton}
-          onPress={handleBack}
-          activeOpacity={0.8}
-          accessibilityRole="button"
-          accessibilityLabel="Kembali">
-          <MaterialIcons name="arrow-back" size={22} color={Colors.onSurface} />
-        </TouchableOpacity>
-        <Text style={styles.headerTitle}>Profil</Text>
-        <View style={styles.headerSpacer} />
-      </View>
-
-      <ScrollView
-        style={styles.scrollView}
-        contentContainerStyle={[
-          styles.content,
-          { paddingBottom: Math.max(insets.bottom, 0) + StackMd },
-        ]}
-        showsVerticalScrollIndicator={false}>
-        {user ? (
-          <>
-            <View style={styles.card}>
-              <View style={styles.avatar}>
-                <MaterialIcons
-                  name={profile?.role === 'seller' ? 'storefront' : 'person'}
-                  size={36}
-                  color={Colors.primary}
-                />
-              </View>
-              <Text style={styles.name}>{displayName}</Text>
-              <Text style={styles.email}>{displayEmail}</Text>
-              <View style={styles.roleBadge}>
-                <Text style={styles.roleBadgeLabel}>{displayRole}</Text>
-              </View>
-            </View>
-
-            <View style={styles.section}>
-              <Text style={styles.sectionTitle}>Detail Akun</Text>
-              <View style={styles.infoCard}>
-                {infoRows.map((row, index) => (
-                  <View key={row.label}>
-                    {index > 0 ? <View style={styles.divider} /> : null}
-                    <View style={styles.infoRow}>
-                      <View style={styles.infoIcon}>
-                        <MaterialIcons name={row.icon} size={18} color={Colors.primary} />
-                      </View>
-                      <View style={styles.infoText}>
-                        <Text style={styles.infoLabel}>{row.label}</Text>
-                        <Text style={styles.infoValue} numberOfLines={1}>
-                          {row.value}
-                        </Text>
-                      </View>
-                    </View>
-                  </View>
-                ))}
-              </View>
-            </View>
-
-            {logoutError ? (
-              <Text style={styles.logoutError}>{logoutError}</Text>
-            ) : null}
-
-            {confirmingLogout ? (
-              <View style={styles.confirmCard}>
-                <Text style={styles.confirmText}>Keluar dari akun ini?</Text>
-                <View style={styles.confirmActions}>
-                  <TouchableOpacity
-                    style={[styles.confirmButton, styles.cancelButton]}
-                    onPress={() => setConfirmingLogout(false)}
-                    disabled={signingOut}
-                    activeOpacity={0.85}
-                    accessibilityRole="button"
-                    accessibilityLabel="Batal keluar">
-                    <Text style={styles.cancelLabel}>Batal</Text>
-                  </TouchableOpacity>
-                  <TouchableOpacity
-                    style={[styles.confirmButton, styles.confirmLogoutButton]}
-                    onPress={handleLogout}
-                    disabled={signingOut}
-                    activeOpacity={0.85}
-                    accessibilityRole="button"
-                    accessibilityLabel="Konfirmasi keluar">
-                    {signingOut ? (
-                      <ActivityIndicator color={Colors.onError} />
-                    ) : (
-                      <Text style={styles.confirmLogoutLabel}>Ya, keluar</Text>
-                    )}
-                  </TouchableOpacity>
-                </View>
-              </View>
+      <ScreenHeader
+        title="Profil"
+        onBack={() => (router.canGoBack() ? router.back() : router.replace('/home'))}
+      />
+      <PageScroll>
+        <Card style={styles.identity}>
+          <TouchableOpacity
+            onPress={changeAvatar}
+            disabled={uploadingAvatar}
+            activeOpacity={0.8}
+            accessibilityRole="button"
+            accessibilityLabel="Ubah foto profil">
+            {avatar ? (
+              <Image source={{ uri: avatar }} style={styles.avatar} contentFit="cover" />
             ) : (
-              <TouchableOpacity
-                style={styles.logoutButton}
-                onPress={() => setConfirmingLogout(true)}
-                activeOpacity={0.85}
-                accessibilityRole="button"
-                accessibilityLabel="Keluar dari akun">
-                <MaterialIcons name="logout" size={18} color={Colors.error} />
-                <Text style={styles.logoutLabel}>Keluar</Text>
-              </TouchableOpacity>
+              <View style={[styles.avatar, styles.avatarFallback]}>
+                <Text style={styles.avatarText}>
+                  {(profile?.name ?? user?.email ?? 'F').slice(0, 1).toUpperCase()}
+                </Text>
+              </View>
             )}
-          </>
-        ) : (
-          <View style={styles.emptyState}>
-            <MaterialIcons name="account-circle" size={64} color={Colors.outline} />
-            <Text style={styles.emptyTitle}>Kamu belum masuk</Text>
-            <Text style={styles.emptyText}>
-              Masuk ke akun Flowera untuk melihat profil dan detail akunmu.
+            <View style={styles.avatarBadge}>
+              {uploadingAvatar ? (
+                <ActivityIndicator size="small" color={Colors.onPrimary} />
+              ) : (
+                <MaterialIcons name="photo-camera" size={14} color={Colors.onPrimary} />
+              )}
+            </View>
+          </TouchableOpacity>
+          <View style={styles.identityText}>
+            <Text style={styles.name}>{profile?.name ?? user?.email?.split('@')[0]}</Text>
+            <Text style={sharedStyles.muted}>{user?.email}</Text>
+            <View style={styles.roleRow}>
+              {(roles.length > 0 ? roles : ['user']).map((role) => (
+                <Pill key={role} label={roleLabel(role === 'admin' ? 'admin' : role === 'seller' ? 'seller' : 'customer')} tone={role === 'admin' ? 'primary' : role === 'seller' ? 'success' : 'muted'} />
+              ))}
+            </View>
+            <Text style={styles.avatarHint}>
+              {uploadingAvatar ? 'Mengunggah foto...' : 'Ketuk foto untuk memakai kamera atau galeri'}
             </Text>
-            <TouchableOpacity
-              style={styles.loginButton}
-              onPress={() => router.replace('/login')}
-              activeOpacity={0.85}
-              accessibilityRole="button"
-              accessibilityLabel="Masuk ke akun">
-              <Text style={styles.loginLabel}>Masuk</Text>
-            </TouchableOpacity>
           </View>
-        )}
-      </ScrollView>
+        </Card>
+
+        {profile ? (
+          <Card style={sharedStyles.gap}>
+            <InfoRow icon="call" label="Nomor HP" value={phone ?? 'Belum diisi'} />
+            <InfoRow icon="cake" label="Tanggal lahir" value={birthDate ?? 'Belum diisi'} />
+            <InfoRow icon="place" label="Tempat lahir" value={birthPlace ?? 'Belum diisi'} />
+          </Card>
+        ) : null}
+
+        <Card style={sharedStyles.gap}>
+          <Text style={styles.sectionTitle}>Tentang Perangkat</Text>
+          <InfoRow icon="smartphone" label="Perangkat" value={[Device.manufacturer, Device.modelName].filter(Boolean).join(' ') || 'Tidak diketahui'} />
+          <InfoRow icon="memory" label="Sistem Operasi" value={[Device.osName, Device.osVersion].filter(Boolean).join(' ') || 'Tidak diketahui'} />
+          <InfoRow icon="devices" label="Tipe" value={Device.isDevice ? 'Perangkat fisik' : 'Emulator / simulator'} />
+        </Card>
+
+        <View style={styles.menu}>
+          {menu.map((item) => (
+            <TouchableOpacity
+              key={item.route}
+              style={styles.menuItem}
+              onPress={() => router.push(item.route as never)}
+              activeOpacity={0.8}>
+              <View style={styles.menuIcon}>
+                <MaterialIcons name={item.icon} size={20} color={Colors.primary} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.menuLabel}>{item.label}</Text>
+                <Text style={sharedStyles.muted}>{item.description}</Text>
+              </View>
+              <MaterialIcons name="chevron-right" size={22} color={Colors.outline} />
+            </TouchableOpacity>
+          ))}
+        </View>
+
+        <TouchableOpacity
+          style={styles.logout}
+          onPress={handleLogout}
+          disabled={signingOut}
+          activeOpacity={0.8}>
+          <MaterialIcons name="logout" size={18} color={Colors.error} />
+          <Text style={styles.logoutText}>{signingOut ? 'Keluar...' : 'Keluar Akun'}</Text>
+        </TouchableOpacity>
+      </PageScroll>
+    </View>
+  );
+}
+
+function InfoRow({
+  icon,
+  label,
+  value,
+}: {
+  icon: keyof typeof MaterialIcons.glyphMap;
+  label: string;
+  value: string;
+}): React.JSX.Element {
+  return (
+    <View style={styles.infoRow}>
+      <MaterialIcons name={icon} size={18} color={Colors.outline} />
+      <Text style={sharedStyles.muted}>{label}</Text>
+      <Text style={styles.infoValue} numberOfLines={1}>
+        {value}
+      </Text>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: {
-    flex: 1,
-    backgroundColor: Colors.background,
-  },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 16,
-    paddingHorizontal: MarginMobile,
-    paddingBottom: 12,
-    backgroundColor: Colors.surface,
-    borderBottomWidth: 1,
-    borderBottomColor: 'rgba(215, 193, 197, 0.35)',
-  },
-  backButton: {
-    width: 40,
-    height: 40,
-    borderRadius: Radius.full,
+  screen: { flex: 1, backgroundColor: Colors.background },
+  identity: { flexDirection: 'row', alignItems: 'center', gap: 14 },
+  avatar: { width: 68, height: 68, borderRadius: 34, backgroundColor: Colors.surfaceContainerHigh },
+  avatarFallback: { alignItems: 'center', justifyContent: 'center', backgroundColor: Colors.primaryFixed },
+  avatarText: { fontFamily: Fonts.headline, fontSize: 26, color: Colors.primary },
+  avatarBadge: {
+    position: 'absolute',
+    right: -2,
+    bottom: -2,
+    width: 24,
+    height: 24,
+    borderRadius: 12,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: Colors.surfaceContainerLow,
-  },
-  headerTitle: {
-    fontFamily: Fonts.headlineMedium,
-    fontSize: 20,
-    color: Colors.onSurface,
-  },
-  headerSpacer: {
-    width: 40,
-    height: 40,
-  },
-
-  scrollView: {
-    flex: 1,
-  },
-  content: {
-    paddingHorizontal: MarginMobile,
-    paddingTop: StackMd,
-    gap: StackMd,
-  },
-
-  card: {
-    alignItems: 'center',
-    gap: 8,
-    padding: StackMd,
-    borderRadius: Radius.lg,
-    backgroundColor: Colors.surfaceContainerLowest,
-    ...ShadowSoft,
-  },
-  avatar: {
-    width: 80,
-    height: 80,
-    marginBottom: 4,
-    borderRadius: Radius.full,
+    backgroundColor: Colors.primary,
     borderWidth: 2,
-    borderColor: Colors.primaryContainer,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: Colors.surfaceContainerLow,
+    borderColor: Colors.surfaceContainerLowest,
   },
-  name: {
-    fontFamily: Fonts.headlineMedium,
-    fontSize: 22,
-    color: Colors.onSurface,
-    textAlign: 'center',
-  },
-  email: {
-    fontFamily: Fonts.body,
-    fontSize: 13,
-    color: Colors.onSurfaceVariant,
-    textAlign: 'center',
-  },
-  roleBadge: {
-    marginTop: 4,
-    paddingHorizontal: 14,
-    paddingVertical: 4,
-    borderRadius: Radius.full,
-    backgroundColor: Colors.surfaceContainer,
-  },
-  roleBadgeLabel: {
-    fontFamily: Fonts.bodySemiBold,
-    fontSize: 12,
-    color: Colors.primary,
-  },
-
-  section: {
-    gap: StackSm,
-  },
-  sectionTitle: {
-    fontFamily: Fonts.headlineMedium,
-    fontSize: 20,
-    color: Colors.onSurface,
-  },
-  infoCard: {
-    borderRadius: Radius.md,
-    borderWidth: 1,
-    borderColor: 'rgba(215, 193, 197, 0.35)',
-    backgroundColor: Colors.surfaceContainerLowest,
-    ...ShadowSoft,
-  },
-  infoRow: {
+  avatarHint: { fontFamily: Fonts.body, fontSize: 10, color: Colors.outline, marginTop: 2 },
+  identityText: { flex: 1, gap: 3 },
+  name: { fontFamily: Fonts.headlineMedium, fontSize: 20, color: Colors.onSurface },
+  roleRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 2 },
+  sectionTitle: { fontFamily: Fonts.bodySemiBold, fontSize: 13, color: Colors.onSurface },
+  menu: { gap: 8 },
+  menuItem: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
-    paddingHorizontal: 16,
-    paddingVertical: 14,
-  },
-  infoIcon: {
-    width: 36,
-    height: 36,
-    borderRadius: Radius.full,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: Colors.surfaceContainer,
-  },
-  infoText: {
-    flex: 1,
-    gap: 2,
-  },
-  infoLabel: {
-    fontFamily: Fonts.body,
-    fontSize: 11,
-    color: Colors.outline,
-  },
-  infoValue: {
-    fontFamily: Fonts.bodySemiBold,
-    fontSize: 14,
-    color: Colors.onSurface,
-  },
-  divider: {
-    height: 1,
-    marginHorizontal: 16,
-    backgroundColor: 'rgba(215, 193, 197, 0.35)',
-  },
-
-  logoutError: {
-    fontFamily: Fonts.body,
-    fontSize: 13,
-    color: Colors.error,
-    textAlign: 'center',
-  },
-  logoutButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-    paddingVertical: 14,
-    borderRadius: Radius.full,
-    borderWidth: 1,
-    borderColor: Colors.error,
-    backgroundColor: Colors.surfaceContainerLowest,
-  },
-  logoutLabel: {
-    fontFamily: Fonts.bodySemiBold,
-    fontSize: 14,
-    color: Colors.error,
-  },
-
-  confirmCard: {
-    gap: StackSm,
-    padding: StackMd,
+    padding: 13,
     borderRadius: Radius.md,
     borderWidth: 1,
-    borderColor: 'rgba(215, 193, 197, 0.35)',
+    borderColor: Colors.outlineVariant,
     backgroundColor: Colors.surfaceContainerLowest,
-    ...ShadowSoft,
   },
-  confirmText: {
-    fontFamily: Fonts.bodyMedium,
-    fontSize: 14,
-    color: Colors.onSurface,
-    textAlign: 'center',
-  },
-  confirmActions: {
-    flexDirection: 'row',
-    gap: StackSm,
-  },
-  confirmButton: {
-    flex: 1,
+  menuIcon: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: Colors.primaryFixed,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 12,
-    borderRadius: Radius.full,
-    borderWidth: 1,
   },
-  cancelButton: {
-    borderColor: 'rgba(215, 193, 197, 0.6)',
-    backgroundColor: Colors.surfaceContainerLowest,
-  },
-  cancelLabel: {
-    fontFamily: Fonts.bodySemiBold,
-    fontSize: 14,
-    color: Colors.onSurfaceVariant,
-  },
-  confirmLogoutButton: {
-    borderColor: Colors.error,
-    backgroundColor: Colors.error,
-  },
-  confirmLogoutLabel: {
-    fontFamily: Fonts.bodySemiBold,
-    fontSize: 14,
-    color: Colors.onError,
-  },
-
-  emptyState: {
-    alignItems: 'center',
-    gap: 8,
-    paddingHorizontal: StackMd,
-    paddingVertical: StackLg,
-    borderRadius: Radius.lg,
-    borderWidth: 1,
-    borderColor: 'rgba(215, 193, 197, 0.35)',
-    backgroundColor: Colors.surfaceContainerLowest,
-    ...ShadowSoft,
-  },
-  emptyTitle: {
-    fontFamily: Fonts.headlineMedium,
-    fontSize: 18,
-    color: Colors.onSurface,
-    textAlign: 'center',
-  },
-  emptyText: {
-    fontFamily: Fonts.body,
+  menuLabel: { fontFamily: Fonts.bodySemiBold, fontSize: 13, color: Colors.onSurface },
+  infoRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  infoValue: {
+    marginLeft: 'auto',
+    flexShrink: 1,
+    fontFamily: Fonts.bodyMedium,
     fontSize: 12,
-    lineHeight: 18,
-    color: Colors.onSurfaceVariant,
-    textAlign: 'center',
+    color: Colors.onSurface,
+    textAlign: 'right',
   },
-  loginButton: {
-    marginTop: 8,
-    paddingHorizontal: 32,
+  logout: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
     paddingVertical: 12,
-    borderRadius: Radius.full,
-    backgroundColor: Colors.primary,
+    borderRadius: Radius.md,
+    borderWidth: 1,
+    borderColor: Colors.error,
+    marginTop: 8,
   },
-  loginLabel: {
-    fontFamily: Fonts.bodySemiBold,
-    fontSize: 14,
-    color: Colors.onPrimary,
-  },
+  logoutText: { fontFamily: Fonts.bodySemiBold, fontSize: 12, color: Colors.error },
 });

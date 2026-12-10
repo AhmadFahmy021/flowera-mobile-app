@@ -34,7 +34,24 @@
         }
       ],
       "expo-font",
-      "expo-secure-store"
+      "expo-secure-store",
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Flowera memakai kamera untuk memotret foto profil kamu.",
+          "microphonePermission": false,
+          "recordAudioAndroid": false,
+          "barcodeScannerEnabled": false
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Flowera memakai galeri untuk memilih foto profil kamu.",
+          "cameraPermission": "Flowera memakai kamera untuk memotret foto profil kamu.",
+          "microphonePermission": false
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,

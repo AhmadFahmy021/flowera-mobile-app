@@ -23,6 +23,8 @@ import {
   ShadowSoft,
   StackMd,
 } from '@/constants/theme';
+import { useAuth } from '@/contexts/auth-context';
+import { setCheckoutDraft } from '@/data/checkout-draft';
 import {
   fetchProductById,
   type ProductAddon,
@@ -48,7 +50,8 @@ function formatDeliveryEta(): string {
 
 export default function ProductDetailScreen(): React.JSX.Element {
   const insets = useSafeAreaInsets();
-  const { id,source  } = useLocalSearchParams<{ id: string; source?: string }>();
+  const { isAuthenticated } = useAuth();
+  const { id } = useLocalSearchParams<{ id: string; source?: string }>();
 
   const [product, setProduct] = useState<ProductRecord | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
@@ -180,27 +183,26 @@ export default function ProductDetailScreen(): React.JSX.Element {
 
   const handleOrderNow = (): void => {
     if (!product) return;
+    if (!isAuthenticated) {
+      router.push('/login');
+      return;
+    }
 
-    const summary = [
-      product.name,
-      `Varian: ${selectedVariant?.title ?? 'Harga dasar'}`,
-      selectedAddons.length > 0
-        ? `Add-on: ${selectedAddons.map((addon) => addon.title).join(', ')}`
-        : null,
-      `Total: ${formatRupiah(totalPrice)}`,
-    ]
-      .filter((line): line is string => line !== null)
-      .join('\n');
-
-    Alert.alert('Konfirmasi Pesanan', summary, [
-      { text: 'Batal', style: 'cancel' },
-      {
-        text: 'Pesan Sekarang',
-        onPress: () => {
-          router.replace('/home');
-        },
-      },
-    ]);
+    setCheckoutDraft({
+      productId: product.id,
+      productName: product.name,
+      imageUrl: selectedItem?.imageUrl ?? product.images[0]?.imageUrl,
+      storeId: product.store.id,
+      storeName: product.store.name,
+      price: variantPrice,
+      weight: product.weight,
+      variantId: selectedVariant?.id,
+      variantTitle: selectedVariant?.title,
+      addonIds: selectedAddons.map((addon) => addon.id),
+      addons: selectedAddons.map((addon) => ({ name: addon.title, price: addon.price })),
+      quantity: 1,
+    });
+    router.push('/checkout');
   };
 
   const handleMore = (): void => {

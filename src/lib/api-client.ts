@@ -1,4 +1,5 @@
 import { Platform } from 'react-native';
+import { File as ExpoFile } from 'expo-file-system';
 
 import { ApiBaseUrl } from '@/constants/api';
 import {
@@ -178,6 +179,12 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
     }
   } catch (error) {
     if (error instanceof ApiError) throw error;
+    if (__DEV__) {
+      console.error(
+        `[API] ${options.method ?? 'GET'} ${path} failed before receiving a response`,
+        error
+      );
+    }
     // Fetch melempar TypeError saat server tidak terjangkau; pesannya berbahasa
     // Inggris dan internal, jadi diganti pesan yang bisa ditindaklanjuti.
     throw new ApiError(
@@ -238,7 +245,8 @@ export async function appendFile(
   asset: UploadAsset
 ): Promise<void> {
   if (Platform.OS !== 'web') {
-    form.append(field, asset as unknown as Blob);
+    const file = new ExpoFile(asset.uri);
+    form.append(field, file, asset.name ?? file.name);
     return;
   }
 

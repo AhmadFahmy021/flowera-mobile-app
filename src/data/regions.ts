@@ -1,4 +1,5 @@
 import { RegionalApiBaseUrl } from '@/constants/api';
+import { regionNameScore } from '@/utils/region-match';
 
 export interface RegionOption {
   id: string;
@@ -59,3 +60,128 @@ export function getDistricts(cityId: string): Promise<RegionOption[]> {
 export function getVillages(districtId: string): Promise<RegionOption[]> {
   return fetchRegions('villages', districtId);
 }
+
+/** Nama wilayah dari geocoder atau data kurir; semuanya opsional. */
+export interface RegionQuery {
+  province?: string;
+  city?: string;
+  district?: string;
+  village?: string;
+}
+
+/** Nama kanonik dari daftar wilayah, siap dipakai sebagai isi form. */
+export interface ResolvedRegions {
+  province_name?: string;
+  city_name?: string;
+  district_name?: string;
+  subdistrict_name?: string;
+  subdistrict_id?: string;
+}
+
+/**
+ * Skor minimum agar sebuah nama dianggap wilayah yang sama.
+ *
+ * 84 hanya tercapai bila nama dasarnya sama persis (jenis kota/kabupaten boleh
+ * berbeda di satu sisi), sehingga "Kabupaten Bandung" tidak pernah dipakai
+ * sebagai "Kota Bandung" walaupun keduanya berbagi satu kata.
+ */
+const REGION_MATCH_SCORE = 84;
+
+/**
+ * Semua pilihan yang namanya cukup mirip, skor tertinggi lebih dulu.
+ *
+ * Pencocokan nama persis selalu gagal: geocoder menulis "Kota Bandung" dan
+ * data kurir "BANDUNG", sedangkan daftar wilayah memakai "Kota Bandung".
+ */
+function rankOptions(
+  options: RegionOption[],
+  name: string | undefined
+): RegionOption[] {
+  if (!name?.trim()) return [];
+
+  return options
+    .map((option) => ({ option, score: regionNameScore(name, option.name) }))
+    .filter((entry) => entry.score >= REGION_MATCH_SCORE)
+    .sort((a, b) => b.score - a.score)
+    .map((entry) => entry.option);
+}
+
+function bestOption(
+  options: RegionOption[],
+  name: string | undefined
+): RegionOption | undefined {
+  return rankOptions(options, name)[0];
+}
+
+/** Batas kandidat kota yang diperiksa; cukup untuk nama yang benar-benar ambigu. */
+const MAX_CITY_CANDIDATES = 4;
+
+/**
+ * Menerjemahkan nama wilayah bebas menjadi nama kanonik daftar wilayah.
+ *
+ * Nama adalah sumber kebenaran form (backend menyimpan nama, bukan id), jadi
+ * hasil geocoder/data kurir tidak boleh dipakai apa adanya: dropdown hanya bisa
+ * menampilkan opsi yang namanya sama persis dengan isi form. Id wilayah juga
+ * diambil di sini supaya `subdistrict_id` memakai ruang id yang sama dengan
+ * pilihan manual.
+ *
+ * Nama kota tidak selalu menentukan satu wilayah: "BANDUNG" bisa berarti
+ * Kabupaten Bandung maupun Kota Bandung, dan keduanya sama-sama cocok secara
+ * nama. Kandidat kota diperiksa lewat kecamatan/kelurahannya, jadi yang dipilih
+ * adalah kota yang benar-benar berisi wilayah yang dimaksud.
+ */
+export async function resolveRegions(query: RegionQuery): Promise<ResolvedRegions> {
+  const province = bestOption(await getProvinces(), query.province);
+  if (!province) return {};
+
+  const cities = rankOptions(await getCities(province.id), query.city);
+  if (cities.length === 0) return { province_name: province.name };
+
+  let fallback: ResolvedRegions | null = null;
+
+  for (const city of cities.slice(0, MAX_CITY_CANDIDATES)) {
+    const district = bestOption(await getDistricts(city.id), query.district);
+    if (!district) continue;
+
+    const candidate: ResolvedRegions = {
+      province_name: province.name,
+      city_name: city.name,
+      district_name: district.name,
+    };
+    // Tanpa nama kelurahan, kecamatan sudah cukup menentukan kota yang benar.
+    if (!query.village?.trim()) return candidate;
+
+    const village = bestOption(await getVillages(district.id), query.village);
+    if (village) {
+      candidate.subdistrict_name = village.name;
+      candidate.subdistrict_id = village.id;
+      return candidate;
+    }
+
+    // Kecamatan cocok tetapi kelurahan tidak: kota lain bisa punya kecamatan
+    // bernama sama, jadi kandidat ini hanya dipakai bila tidak ada yang cocok.
+    fallback ??= candidate;
+  }
+
+  return fallback ?? { province_name: province.name, city_name: cities[0].name };
+}
+
+/**
+ * Nama kanonik bila wilayahnya dikenali, nama mentah geocoder bila tidak.
+ *
+ * Field yang tidak dikenali tetap diisi supaya pengguna melihat wilayah yang
+ * sebenarnya (dan bisa memperbaikinya), bukan form kosong tanpa petunjuk.
+ */
+export function mergeRegionNames(
+  resolved: ResolvedRegions,
+  raw: RegionQuery
+): ResolvedRegions {
+  return {
+    province_name: resolved.province_name ?? raw.province,
+    city_name: resolved.city_name ?? raw.city,
+    district_name: resolved.district_name ?? raw.district,
+    subdistrict_name: resolved.subdistrict_name ?? raw.village,
+    subdistrict_id: resolved.subdistrict_id,
+  };
+}
+

@@ -19,11 +19,9 @@ import { AuthProvider, useAuth } from '@/contexts/auth-context';
 
 SplashScreen.preventAutoHideAsync();
 
-/** Splash ditahan sampai font siap dan sesi Supabase selesai dibaca. */
 function RootNavigator({ fontsReady }: { fontsReady: boolean }): React.JSX.Element | null {
-  const { session, loading } = useAuth();
+  const { isAuthenticated, loading } = useAuth();
   const ready = fontsReady && !loading;
-  const isAuthenticated = session !== null;
 
   useEffect(() => {
     if (ready) {
@@ -31,9 +29,7 @@ function RootNavigator({ fontsReady }: { fontsReady: boolean }): React.JSX.Eleme
     }
   }, [ready]);
 
-  if (!ready) {
-    return null;
-  }
+  if (!ready) return null;
 
   return (
     <Stack
@@ -42,20 +38,41 @@ function RootNavigator({ fontsReady }: { fontsReady: boolean }): React.JSX.Eleme
         contentStyle: { backgroundColor: '#fff8f7' },
       }}>
       <Stack.Screen name="index" />
-      {/* Halaman publik: boleh diakses tanpa login. */}
       <Stack.Screen name="home" />
       <Stack.Screen name="product" />
 
-      {/* Hanya untuk pengguna yang belum login. */}
       <Stack.Protected guard={!isAuthenticated}>
         <Stack.Screen name="login" />
         <Stack.Screen name="register" />
       </Stack.Protected>
 
-      {/* Dijaga: otomatis dilempar keluar saat sesi berakhir. */}
       <Stack.Protected guard={isAuthenticated}>
         <Stack.Screen name="profile" />
-        <Stack.Screen name="order" />
+        <Stack.Screen name="avatar-camera" />
+        <Stack.Screen name="profile-edit" />
+        <Stack.Screen name="password" />
+        <Stack.Screen name="orders" />
+        <Stack.Screen name="order/[id]" />
+        <Stack.Screen name="checkout" />
+        <Stack.Screen name="addresses" />
+        <Stack.Screen name="address/[id]" />
+
+        <Stack.Screen name="seller/index" />
+        <Stack.Screen name="seller/store" />
+        <Stack.Screen name="seller/products" />
+        <Stack.Screen name="seller/product/[id]" />
+        <Stack.Screen name="seller/orders" />
+        <Stack.Screen name="seller/order/[id]" />
+
+        <Stack.Screen name="admin/index" />
+        <Stack.Screen name="admin/users" />
+        <Stack.Screen name="admin/user/[id]" />
+        <Stack.Screen name="admin/sellers" />
+        <Stack.Screen name="admin/seller/[id]" />
+        <Stack.Screen name="admin/categories" />
+        <Stack.Screen name="admin/subcategories" />
+        <Stack.Screen name="admin/orders" />
+        <Stack.Screen name="admin/order/[id]" />
       </Stack.Protected>
     </Stack>
   );

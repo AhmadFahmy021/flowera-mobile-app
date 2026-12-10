@@ -22,14 +22,13 @@ import { normalizeEmail, validateEmail } from '@/data/auth/validation';
 export default function LoginScreen(): React.JSX.Element {
   const insets = useSafeAreaInsets();
   const { registered } = useLocalSearchParams<{ registered?: string }>();
-  const { signIn, resetPassword } = useAuth();
+  const { signIn } = useAuth();
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [errorMessage, setErrorMessage] = useState('');
   const [infoMessage, setInfoMessage] = useState('');
   const [submitting, setSubmitting] = useState(false);
-  const [sendingReset, setSendingReset] = useState(false);
 
   const handleLoginSubmit = async (): Promise<void> => {
     const emailError = validateEmail(email);
@@ -56,25 +55,11 @@ export default function LoginScreen(): React.JSX.Element {
     }
   };
 
-  const handleForgotPassword = async (): Promise<void> => {
-    const emailError = validateEmail(email);
-    if (emailError) {
-      setErrorMessage('Isi email kamu dulu, lalu tekan "Lupa Password?" lagi.');
-      return;
-    }
-
+  const handleForgotPassword = (): void => {
     setErrorMessage('');
-    setSendingReset(true);
-    try {
-      await resetPassword(normalizeEmail(email));
-      setInfoMessage(`Tautan reset password sudah dikirim ke ${normalizeEmail(email)}.`);
-    } catch (error) {
-      setErrorMessage(
-        error instanceof Error ? error.message : 'Gagal mengirim tautan reset password.'
-      );
-    } finally {
-      setSendingReset(false);
-    }
+    setInfoMessage(
+      'Reset password lewat aplikasi belum tersedia. Silakan hubungi admin Flowera untuk bantuan.'
+    );
   };
 
   return (
@@ -148,11 +133,8 @@ export default function LoginScreen(): React.JSX.Element {
               <TouchableOpacity
                 style={styles.forgotButton}
                 activeOpacity={0.7}
-                disabled={sendingReset}
                 onPress={handleForgotPassword}>
-                <Text style={styles.forgotText}>
-                  {sendingReset ? 'Mengirim...' : 'Lupa Password?'}
-                </Text>
+                <Text style={styles.forgotText}>Lupa Password?</Text>
               </TouchableOpacity>
 
               <PrimaryButton

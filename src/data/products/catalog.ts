@@ -1,7 +1,12 @@
+import { resolveAssetUrl } from '@/constants/api';
+import { apiRequest } from '@/lib/api-client';
+import type { ProductDetailApi, ProductImageRecord } from '@/types/models';
+
 export interface ProductImage {
   id: number;
   imageUrl: string;
   isDefault: boolean;
+  isProductImage: boolean;
 }
 
 export interface ProductVariant {
@@ -51,6 +56,7 @@ export interface ProductRecord {
   addons: ProductAddon[];
   reviews: ProductReview[];
   store: ProductStore;
+  weight: number;
 }
 
 const SEASONAL_BLOOM_IMAGE =
@@ -61,201 +67,6 @@ const MIDNIGHT_GRACE_IMAGE =
 
 const GOLDEN_HOUR_IMAGE =
   'https://lh3.googleusercontent.com/aida-public/AB6AXuALi3jtLys9GQK4zuPNTLeK5fH-p66mY-cHWAwD4bB86HAtWgVdzDsyjW0ILgI6Rl7fwyDwrXxOE5IkIo6NArfueTT8wzW5iZnUQYKUNqibjc3HH3X4mmsTmQLolHRVY_SVDTN6wSCyWscb_Akr9nuBg6CWJA1nqSAU0a7-WgNmmWMgJxd_LVZBsV2OEM1uB_ZHItrtYyIHzZ9eZBHmYaDUsC9Ml09B3EDEjzl0zNHW1jrY2nyPKjI-ByOqzX1zcjT5BLmQ86srKGs';
-
-const ROSES_IMAGE =
-  'https://lh3.googleusercontent.com/aida-public/AB6AXuAlxCGYf0kCA8GjMVjj3gy_tGqHvH3I5EgAqChbNHadQ5KfYii5hu1G636-M8SfpfmUxOnCy2dBHW4Sz5kWXjdTVHJ18dt5nIhhhf1fx7IQ2NqJcPEl-yyt3hTG6Kf0NUsJqNSOBrzgkUj6-nDBlaaNh0rwaQ-IeYxHXksU4_6unWJ_x34tXJIS2yCPvdEYGdS87TH7SLjNKXHJ5nA5pK9owKibCGZu5V7MBiF26Sg188Lw5AwuWYjb8fjfq3r6ky7505N_8yhkv8M';
-
-const TULIPS_IMAGE =
-  'https://lh3.googleusercontent.com/aida-public/AB6AXuDWjPJUIvA_CiWBA_DPTi_zwPbeE7INrhYaCdH7shUD5MgdLN6pFxP4AmjA-LQYBfgrhizB1Y3Lj4tZB3ETUG5B8Nc8IdQiG3kAJa0upreULqo8JWeb2ElL7jH8fk1rdzFuIoRigRmGgj2MGGWpmjBGPKPKZHHi9q72gBRvaaDX7_A5DDhIzYw5VVvQFbVezYwHKcG6dRYMNXt34eIsZ9UX2A5N4FcP6hjc9rDBVSpHjnMAY5iHGWRpQNo6-SnkJRdPzDlJKw-p8PI';
-
-export const PRODUCT_CATALOG: ProductRecord[] = [
-  {
-    id: 1,
-    name: 'Seasonal Bloom Bouquet',
-    slug: 'seasonal-bloom-bouquet',
-    category: 'Hand Bouquet',
-    price: 185000,
-    description:
-      'Buket peony pilihan yang dirangkai tangan setiap pagi, dipadukan dengan eucalyptus segar dan kertas pembungkus linen. Dikirim dalam kondisi prima dengan garansi kesegaran 3 hari.',
-    rating: 4.8,
-    isLifeFlower: true,
-    sold: 328,
-    storeRating: 4.9,
-    storeReviewers: 828,
-    highlights: ['Peony segar panen harian', 'Garansi kesegaran 3 hari', 'Gratis kartu ucapan'],
-    voucherLabel: 'Dengan Voucher',
-    images: [
-      { id: 1, imageUrl: SEASONAL_BLOOM_IMAGE, isDefault: true },
-      { id: 2, imageUrl: ROSES_IMAGE, isDefault: false },
-    ],
-    variants: [
-      {
-        id: 11,
-        title: 'Signature',
-        subTitle: 'Peony + eucalyptus',
-        price: 185000,
-        imageUrl: SEASONAL_BLOOM_IMAGE,
-      },
-      {
-        id: 12,
-        title: 'Deluxe',
-        subTitle: '1.5x lebih banyak',
-        price: 265000,
-        imageUrl: ROSES_IMAGE,
-      },
-      {
-        id: 13,
-        title: 'Premium',
-        subTitle: 'Termasuk vas keramik',
-        price: 345000,
-        imageUrl: TULIPS_IMAGE,
-      },
-    ],
-    addons: [
-      { id: 101, title: 'Kartu Ucapan', price: 15000 },
-      { id: 102, title: 'Vas Kaca', price: 45000 },
-      { id: 103, title: 'Cokelat Artisan', price: 35000 },
-    ],
-    reviews: [
-      {
-        id: 1001,
-        author: 'Dinda',
-        rating: 5,
-        date: '18 Okt 2026',
-        comment: 'Bunganya segar banget, wanginya lembut. Packing rapi dan sampai tepat waktu.',
-      },
-      {
-        id: 1002,
-        author: 'Raka',
-        rating: 5,
-        date: '15 Okt 2026',
-        comment: 'Sesuai foto, kartu ucapannya bisa custom. Bakal order lagi bulan depan.',
-      },
-      {
-        id: 1003,
-        author: 'Nadia',
-        rating: 4,
-        date: '10 Okt 2026',
-        comment: 'Cantik dan wangi, sayang vas tambahannya agak kecil untuk buket premium.',
-      },
-    ],
-    store: { id: 1, name: 'Flowera Boutique', city: 'Jakarta Selatan' },
-  },
-  {
-    id: 2,
-    name: 'Midnight Grace',
-    slug: 'midnight-grace',
-    category: 'Vase Arrangement',
-    price: 225000,
-    description:
-      'Kombinasi calla lily ungu tua dan rose burgundy yang mewah. Cocok untuk momen istimewa yang berkesan tenang dan elegan, dirangkai oleh florist bersertifikat.',
-    rating: 4.9,
-    isLifeFlower: true,
-    sold: 152,
-    storeRating: 4.8,
-    storeReviewers: 512,
-    highlights: ['Calla lily + rose burgundy', 'Dirangkai florist bersertifikat', 'Kartu emas eksklusif'],
-    voucherLabel: 'Dengan Voucher',
-    images: [
-      { id: 21, imageUrl: MIDNIGHT_GRACE_IMAGE, isDefault: true },
-      { id: 22, imageUrl: TULIPS_IMAGE, isDefault: false },
-    ],
-    variants: [
-      {
-        id: 21,
-        title: 'Classic',
-        subTitle: '10 tangkai',
-        price: 225000,
-        imageUrl: MIDNIGHT_GRACE_IMAGE,
-      },
-      {
-        id: 22,
-        title: 'Grand',
-        subTitle: '18 tangkai + kartu emas',
-        price: 315000,
-        imageUrl: TULIPS_IMAGE,
-      },
-    ],
-    addons: [
-      { id: 201, title: 'Kartu Ucapan', price: 15000 },
-      { id: 202, title: 'Lilin Aroma', price: 55000 },
-    ],
-    reviews: [
-      {
-        id: 2001,
-        author: 'Sinta',
-        rating: 5,
-        date: '19 Okt 2026',
-        comment: 'Mewah banget, warnanya persis seperti foto. Cocok untuk anniversary.',
-      },
-      {
-        id: 2002,
-        author: 'Alya',
-        rating: 5,
-        date: '12 Okt 2026',
-        comment: 'Pengiriman cepat, bunga masih segar saat diterima.',
-      },
-    ],
-    store: { id: 2, name: 'Dark Petal Studio', city: 'Bandung' },
-  },
-  {
-    id: 3,
-    name: 'Golden Hour',
-    slug: 'golden-hour',
-    category: 'Bunga Meja',
-    price: 165000,
-    description:
-      'Sunflower cerah berpadu delphinium biru yang menghadirkan suasana sore keemasan. Pilihan tepat untuk merayakan kelulusan, ulang tahun, atau sekadar menyapa.',
-    rating: 4.7,
-    isLifeFlower: false,
-    sold: 96,
-    storeRating: 4.7,
-    storeReviewers: 240,
-    highlights: ['Sunflower + delphinium', 'Cocok untuk hadiah wisuda', 'Pita premium gratis'],
-    voucherLabel: 'Dengan Voucher',
-    images: [
-      { id: 31, imageUrl: GOLDEN_HOUR_IMAGE, isDefault: true },
-      { id: 32, imageUrl: ROSES_IMAGE, isDefault: false },
-    ],
-    variants: [
-      {
-        id: 31,
-        title: 'Standard',
-        subTitle: 'Sunflower + delphinium',
-        price: 165000,
-        imageUrl: GOLDEN_HOUR_IMAGE,
-      },
-      {
-        id: 32,
-        title: 'Grand',
-        subTitle: 'Buket besar untuk panggung',
-        price: 235000,
-        imageUrl: ROSES_IMAGE,
-      },
-    ],
-    addons: [
-      { id: 301, title: 'Kartu Ucapan', price: 15000 },
-      { id: 302, title: 'Pita Premium', price: 20000 },
-    ],
-    reviews: [
-      {
-        id: 3001,
-        author: 'Bima',
-        rating: 5,
-        date: '17 Okt 2026',
-        comment: 'Bunganya besar-besar dan cerah. Puas banget buat hadiah wisuda.',
-      },
-      {
-        id: 3002,
-        author: 'Citra',
-        rating: 4,
-        date: '9 Okt 2026',
-        comment: 'Cantik, hanya saja pengiriman sedikit lebih lambat dari perkiraan.',
-      },
-    ],
-    store: { id: 3, name: 'Sunlit Florist', city: 'Surabaya' },
-  },
-];
 
 export interface HeroSlide {
   id: number;
@@ -291,8 +102,86 @@ export const HERO_SLIDES: HeroSlide[] = [
   },
 ];
 
+function mapImages(images: ProductImageRecord[] | undefined, variantImage = false): ProductImage[] {
+  const seen = new Set<string>();
+  return (images ?? [])
+    .map((image) => ({
+      id: image.id,
+      imageUrl: resolveAssetUrl(image.image_url) ?? '',
+      isDefault: Boolean(image.isDefault),
+      isProductImage: !variantImage,
+    }))
+    .filter((image) => {
+      if (!image.imageUrl || seen.has(image.imageUrl)) return false;
+      seen.add(image.imageUrl);
+      return true;
+    })
+    .sort((a, b) => Number(b.isDefault) - Number(a.isDefault) || a.id - b.id);
+}
+
+export function mapProductDetail(payload: ProductDetailApi): ProductRecord {
+  const { product, product_variant, addon_product, store } = payload;
+  const mainImages = mapImages(product.product_image);
+  const gallery = [...mainImages];
+  const seen = new Set(gallery.map((image) => image.imageUrl));
+
+  const variants: ProductVariant[] = (product_variant ?? []).map((variant) => {
+    const variantImages = mapImages(variant.product_image);
+    const imageUrl = variantImages[0]?.imageUrl;
+    if (imageUrl && !seen.has(imageUrl)) {
+      seen.add(imageUrl);
+      gallery.push({ id: variant.id, imageUrl, isDefault: false, isProductImage: false });
+    }
+    return {
+      id: variant.id,
+      title: variant.title,
+      subTitle: variant.subTitle ?? undefined,
+      price: variant.price,
+      imageUrl,
+    };
+  });
+
+  const addons: ProductAddon[] = (addon_product ?? []).map((addon) => ({
+    id: addon.id,
+    title: addon.title,
+    price: addon.price,
+  }));
+
+  return {
+    id: product.id,
+    name: product.name,
+    slug: product.slug,
+    category: product.sub_product_categories?.title ?? 'Bunga',
+    price: product.price,
+    description: product.description?.trim() || 'Belum ada deskripsi produk.',
+    rating: Number(product.rating) || 0,
+    isLifeFlower: product.isLifeFlower,
+    sold: 0,
+    storeRating: Number(store.rating) || 0,
+    storeReviewers: 0,
+    highlights: [
+      product.isLifeFlower ? 'Bunga segar alami' : 'Bunga artifisial premium',
+      product.weight ? `Berat ${product.weight} gram` : 'Dikemas aman',
+      store.city ? `Dikirim dari ${store.city}` : 'Dikirim dari toko terverifikasi',
+    ],
+    images: gallery.length > 0
+      ? gallery
+      : [{ id: 0, imageUrl: SEASONAL_BLOOM_IMAGE, isDefault: true, isProductImage: false }],
+    variants,
+    addons,
+    reviews: [],
+    store: { id: store.id, name: store.name, city: store.city ?? '' },
+    weight: product.weight ?? 1000,
+  };
+}
+
 export async function fetchProductById(id: string): Promise<ProductRecord | null> {
   const productId = Number.parseInt(id, 10);
   if (Number.isNaN(productId)) return null;
-  return PRODUCT_CATALOG.find((item) => item.id === productId) ?? null;
+
+  const response = await apiRequest<{ status: string; data: ProductDetailApi }>(
+    `/user/product/detail/${productId}`,
+    { auth: false }
+  );
+  return mapProductDetail(response.data);
 }

@@ -1,20 +1,10 @@
-import { createClient } from '@supabase/supabase-js';
 import * as SecureStore from 'expo-secure-store';
-import { AppState, Platform } from 'react-native';
-
-const supabaseUrl = process.env.EXPO_PUBLIC_SUPABASE_URL;
-const supabaseKey = process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
-
-if (!supabaseUrl || !supabaseKey) {
-  throw new Error(
-    'EXPO_PUBLIC_SUPABASE_URL dan EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY belum diatur di .env'
-  );
-}
+import { Platform } from 'react-native';
 
 /**
- * SecureStore menolak nilai yang terlalu panjang di sebagian perangkat,
- * sedangkan JWT Supabase bisa melewati batas tersebut. Nilai dipecah menjadi
- * beberapa bagian dan jumlahnya dicatat pada key `<key>__count`.
+ * SecureStore rejects values above ~2 KB on some devices, while JWTs can grow
+ * past that. Values are split into chunks with the chunk count kept at
+ * `<key>__count`.
  */
 const CHUNK_SIZE = 1800;
 const COUNT_SUFFIX = '__count';
@@ -54,7 +44,6 @@ const secureStoreAdapter = {
       await SecureStore.setItemAsync(`${key}${COUNT_SUFFIX}`, String(nextCount));
     }
 
-    // Hapus sisa bagian dari penyimpanan sebelumnya.
     if (previous > nextCount) {
       for (let index = nextCount; index < previous; index += 1) {
         await SecureStore.deleteItemAsync(`${key}__${index}`);
@@ -78,7 +67,7 @@ const secureStoreAdapter = {
   },
 };
 
-/** SecureStore tidak tersedia di web, jadi browser memakai localStorage. */
+/** SecureStore is unavailable on web, so the browser uses localStorage. */
 const webStorageAdapter = {
   getItem: async (key: string): Promise<string | null> =>
     typeof window === 'undefined' ? null : window.localStorage.getItem(key),
@@ -90,25 +79,33 @@ const webStorageAdapter = {
   },
 };
 
-export const authStorage =
-  Platform.OS === 'web' ? webStorageAdapter : secureStoreAdapter;
+const storage = Platform.OS === 'web' ? webStorageAdapter : secureStoreAdapter;
 
-export const supabase = createClient(supabaseUrl, supabaseKey, {
-  auth: {
-    storage: authStorage,
-    autoRefreshToken: true,
-    persistSession: true,
-    // Aplikasi native tidak punya URL untuk membaca sesi.
-    detectSessionInUrl: false,
-    flowType: 'implicit',
-  },
-});
+const ACCESS_KEY = 'flowera_access_token';
+const REFRESH_KEY = 'flowera_refresh_token';
 
-// Auto refresh harus berhenti saat app di background agar tidak error jaringan.
-AppState.addEventListener('change', (state) => {
-  if (state === 'active') {
-    supabase.auth.startAutoRefresh();
-  } else {
-    supabase.auth.stopAutoRefresh();
-  }
-});
+export interface AuthTokens {
+  accessToken: string;
+  refreshToken: string;
+}
+
+export async function readStoredTokens(): Promise<AuthTokens | null> {
+  const [accessToken, refreshToken] = await Promise.all([
+    storage.getItem(ACCESS_KEY),
+    storage.getItem(REFRESH_KEY),
+  ]);
+
+  if (!accessToken || !refreshToken) return null;
+  return { accessToken, refreshToken };
+}
+
+export async function writeStoredTokens(tokens: AuthTokens): Promise<void> {
+  await Promise.all([
+    storage.setItem(ACCESS_KEY, tokens.accessToken),
+    storage.setItem(REFRESH_KEY, tokens.refreshToken),
+  ]);
+}
+
+export async function clearStoredTokens(): Promise<void> {
+  await Promise.all([storage.removeItem(ACCESS_KEY), storage.removeItem(REFRESH_KEY)]);
+}

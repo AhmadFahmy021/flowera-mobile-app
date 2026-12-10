@@ -1,0 +1,253 @@
+import MaterialIcons from '@expo/vector-icons/MaterialIcons';
+import { Image } from 'expo-image';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import React, { useCallback, useState } from 'react';
+import { Alert, StyleSheet, Text, View } from 'react-native';
+
+import {
+  Card,
+  ErrorBanner,
+  Field,
+  FilledButton,
+  ImagePickerField,
+  LoadingView,
+  PageScroll,
+  Pill,
+  ScreenHeader,
+  SectionTitle,
+  sharedStyles,
+} from '@/components/ui/kit';
+import { resolveAssetUrl } from '@/constants/api';
+import { Colors, Fonts, Radius } from '@/constants/theme';
+import { getOrderStatusLabel, statusTone } from '@/data/order-utils';
+import {
+  getSellerOrder,
+  updateSellerOrderStatus,
+  uploadOrderProof,
+} from '@/data/seller';
+import { useAsyncData } from '@/hooks/use-async-data';
+import { formatRupiah } from '@/utils/format';
+
+const NEXT_STATUS: Record<string, { next: string; label: string; icon: keyof typeof MaterialIcons.glyphMap }> = {
+  PAID: { next: 'CONFIRM_SELLER', label: 'Konfirmasi Pesanan', icon: 'check-circle-outline' },
+  CONFIRM_SELLER: { next: 'PROSES_PENGERJAAN', label: 'Mulai Kerjakan', icon: 'construction' },
+  CONFIRM_RECEIVED: { next: 'DELIVERY', label: 'Kirim Pesanan', icon: 'local-shipping' },
+};
+
+export default function SellerOrderDetailScreen(): React.JSX.Element {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const orderId = Number(id);
+  const load = useCallback(() => getSellerOrder(orderId), [orderId]);
+  const { data: order, loading, error, reload } = useAsyncData(load);
+  const [proofUri, setProofUri] = useState<string | null>(null);
+  const [proofNote, setProofNote] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  useFocusEffect(
+    useCallback(() => {
+      void reload();
+    }, [reload])
+  );
+
+  const moveTo = async (status: string, label: string): Promise<void> => {
+    setBusy(true);
+    try {
+      await updateSellerOrderStatus(orderId, status);
+      await reload();
+      Alert.alert('Berhasil', `${label} berhasil diproses.`);
+    } catch (caught) {
+      Alert.alert('Gagal', caught instanceof Error ? caught.message : 'Coba lagi.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const submitProof = async (): Promise<void> => {
+    if (!proofUri) {
+      Alert.alert('Foto wajib', 'Unggah foto hasil pesanan sebelum dikirim ke pembeli.');
+      return;
+    }
+    setBusy(true);
+    try {
+      await uploadOrderProof(orderId, proofUri, proofNote.trim() || undefined);
+      await updateSellerOrderStatus(orderId, 'CONFIRM_USER');
+      setProofUri(null);
+      setProofNote('');
+      await reload();
+      Alert.alert('Berhasil', 'Foto hasil pesanan sudah dikirim ke pembeli.');
+    } catch (caught) {
+      Alert.alert('Gagal', caught instanceof Error ? caught.message : 'Coba lagi.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const nextAction = order ? NEXT_STATUS[order.status] : undefined;
+
+  return (
+    <View style={styles.screen}>
+      <ScreenHeader
+        title="Detail Pesanan"
+        subtitle={order?.orderNumber}
+        onBack={() => router.back()}
+      />
+      <PageScroll>
+        {error ? <ErrorBanner message={error} onRetry={() => void reload()} /> : null}
+        {loading && !order ? <LoadingView label="Memuat pesanan..." /> : null}
+
+        {order ? (
+          <>
+            <Card style={sharedStyles.gap}>
+              <View style={sharedStyles.between}>
+                <Text style={styles.label}>Status pesanan</Text>
+                <Pill label={getOrderStatusLabel(order.status)} tone={statusTone(order.status)} />
+              </View>
+              <Text style={styles.customer}>{order.user_id?.name ?? 'Pembeli'}</Text>
+              <Text style={sharedStyles.muted}>{order.user_id?.email ?? '-'}</Text>
+              {order.address ? (
+                <View style={styles.address}>
+                  <MaterialIcons name="location-on" size={16} color={Colors.outline} />
+                  <View style={{ flex: 1 }}>
+                    <Text style={sharedStyles.body}>
+                      {order.address.nama_penerima} · {order.address.no_hp}
+                    </Text>
+                    <Text style={sharedStyles.muted}>
+                      {[
+                        order.address.address,
+                        order.address.subdistrict_name,
+                        order.address.district_name,
+                        order.address.city_name,
+                        order.address.province_name,
+                        order.address.zip_code,
+                      ]
+                        .filter(Boolean)
+                        .join(', ')}
+                    </Text>
+                  </View>
+                </View>
+              ) : null}
+              {order.note ? <Text style={styles.note}>Catatan pembeli: {order.note}</Text> : null}
+            </Card>
+
+            <SectionTitle title="Item Pesanan" />
+            {(order.order_item ?? []).map((item) => {
+              const image = resolveAssetUrl(item.product_id?.product_image?.[0]?.image_url ?? null);
+              return (
+                <Card key={item.id} style={styles.itemCard}>
+                  <View style={styles.itemRow}>
+                    {image ? (
+                      <Image source={{ uri: image }} style={styles.thumb} contentFit="cover" />
+                    ) : (
+                      <View style={[styles.thumb, styles.thumbFallback]}>
+                        <MaterialIcons name="local-florist" size={20} color={Colors.outline} />
+                      </View>
+                    )}
+                    <View style={{ flex: 1 }}>
+                      <Text style={sharedStyles.strong}>{item.product_id?.name ?? 'Produk'}</Text>
+                      {item.product_variant_id?.title ? (
+                        <Text style={sharedStyles.muted}>{item.product_variant_id.title}</Text>
+                      ) : null}
+                      <Text style={sharedStyles.muted}>{item.quantity} x {formatRupiah(item.price)}</Text>
+                    </View>
+                    <Text style={styles.price}>{formatRupiah(item.subTotal)}</Text>
+                  </View>
+                </Card>
+              );
+            })}
+
+            {(order.order_image_confirmed ?? []).length > 0 ? (
+              <>
+                <SectionTitle title="Bukti Pesanan" />
+                <Card style={sharedStyles.gap}>
+                  {(order.order_image_confirmed ?? []).map((proof) => {
+                    const url = resolveAssetUrl(proof.image_url);
+                    return (
+                      <View key={proof.id} style={sharedStyles.gap}>
+                        {url ? (
+                          <Image source={{ uri: url }} style={styles.proof} contentFit="cover" />
+                        ) : null}
+                        {proof.note ? <Text style={sharedStyles.muted}>{proof.note}</Text> : null}
+                        <Pill
+                          label={proof.status}
+                          tone={proof.status === 'CONFIRMED' ? 'success' : proof.status === 'REJECTED' ? 'error' : 'warning'}
+                        />
+                      </View>
+                    );
+                  })}
+                </Card>
+              </>
+            ) : null}
+
+            <Card style={sharedStyles.gap}>
+              <View style={sharedStyles.between}>
+                <Text style={sharedStyles.body}>Total produk</Text>
+                <Text style={sharedStyles.strong}>{formatRupiah(order.items_total)}</Text>
+              </View>
+              <View style={sharedStyles.between}>
+                <Text style={sharedStyles.body}>Pengiriman</Text>
+                <Text style={sharedStyles.strong}>{formatRupiah(order.shipping_total)}</Text>
+              </View>
+              <View style={sharedStyles.between}>
+                <Text style={sharedStyles.strong}>Total</Text>
+                <Text style={styles.total}>{formatRupiah(order.total)}</Text>
+              </View>
+            </Card>
+
+            {order.status === 'PROSES_PENGERJAAN' ? (
+              <Card style={sharedStyles.gap}>
+                <SectionTitle title="Unggah Bukti" />
+                <Text style={sharedStyles.muted}>
+                  Foto hasil pesanan wajib diunggah agar pembeli bisa mengonfirmasi.
+                </Text>
+                <ImagePickerField label="Foto hasil pesanan" uri={proofUri} onChange={setProofUri} />
+                <Field
+                  label="Catatan (opsional)"
+                  value={proofNote}
+                  onChangeText={setProofNote}
+                  placeholder="Contoh: sudah dikemas rapi"
+                />
+                <FilledButton
+                  label="Kirim ke Pembeli"
+                  icon="send"
+                  loading={busy}
+                  onPress={() => void submitProof()}
+                />
+              </Card>
+            ) : null}
+
+            {nextAction ? (
+              <FilledButton
+                label={nextAction.label}
+                icon={nextAction.icon}
+                loading={busy}
+                onPress={() => void moveTo(nextAction.next, nextAction.label)}
+              />
+            ) : null}
+
+            {!nextAction && order.status !== 'PROSES_PENGERJAAN' ? (
+              <Text style={[sharedStyles.muted, styles.center]}>
+                Tidak ada aksi untuk status ini.
+              </Text>
+            ) : null}
+          </>
+        ) : null}
+      </PageScroll>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  screen: { flex: 1, backgroundColor: Colors.background },
+  label: { fontFamily: Fonts.body, fontSize: 11, color: Colors.onSurfaceVariant },
+  customer: { fontFamily: Fonts.headlineMedium, fontSize: 18, color: Colors.onSurface },
+  address: { flexDirection: 'row', gap: 6, alignItems: 'flex-start' },
+  note: { fontFamily: Fonts.body, fontSize: 12, color: Colors.primary },
+  itemCard: { paddingVertical: 10 },
+  itemRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  thumb: { width: 52, height: 52, borderRadius: Radius.md, backgroundColor: Colors.surfaceContainerHigh },
+  thumbFallback: { alignItems: 'center', justifyContent: 'center' },
+  price: { fontFamily: Fonts.bodySemiBold, fontSize: 12, color: Colors.primary },
+  proof: { width: '100%', height: 190, borderRadius: Radius.md },
+  total: { fontFamily: Fonts.headlineMedium, fontSize: 18, color: Colors.primary },
+  center: { textAlign: 'center' },
+});

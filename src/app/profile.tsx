@@ -1,6 +1,6 @@
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
-import { router } from 'expo-router';
-import React, { useState } from 'react';
+import { router, useFocusEffect } from 'expo-router';
+import React, { useCallback, useState } from 'react';
 import {
   ActivityIndicator,
   ScrollView,
@@ -21,6 +21,7 @@ import {
   StackMd,
   StackSm,
 } from '@/constants/theme';
+import { Colors, Fonts, Radius } from '@/constants/theme';
 import { roleLabel, useAuth } from '@/contexts/auth-context';
 
 type InfoRow = {

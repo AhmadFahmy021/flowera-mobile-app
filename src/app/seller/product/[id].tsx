@@ -29,6 +29,7 @@ import {
   getSubCategories,
   listAddons,
   listProductVariants,
+  listSellerProducts,
   setDefaultProductImage,
   updateProduct,
   uploadProductImages,
@@ -62,13 +63,17 @@ export default function SellerProductFormScreen(): React.JSX.Element {
   const [savedId, setSavedId] = useState<number | null>(isNew || !Number.isFinite(initialId) ? null : initialId);
 
   const load = useCallback(async () => {
-    const [categories, product, variants, addons] = await Promise.all([
+    const [categories, product, variants, addons, ownProducts] = await Promise.all([
       getSubCategories(),
       savedId ? fetchProductById(String(savedId)) : Promise.resolve(null),
       savedId ? listProductVariants(savedId) : Promise.resolve([]),
       savedId ? listAddons(savedId) : Promise.resolve([]),
+      savedId ? listSellerProducts() : Promise.resolve([]),
     ]);
-    return { categories, product, variants, addons };
+    // Detail produk publik tidak memuat sub-kategori; daftar produk seller memuatnya.
+    const subCategoryId =
+      ownProducts.find((item) => item.id === savedId)?.sub_product_categories?.id ?? null;
+    return { categories, product, variants, addons, subCategoryId };
   }, [savedId]);
   const { data, loading, error, reload } = useAsyncData(load);
 
@@ -99,8 +104,7 @@ export default function SellerProductFormScreen(): React.JSX.Element {
         price: String(record.price),
         weight: String(record.weight ?? 1000),
         isLifeFlower: record.isLifeFlower,
-        subCategoryId:
-          categories.find((category) => category.title === record.category)?.id ?? null,
+        subCategoryId: data?.subCategoryId ?? null,
       }
     : EMPTY_FORM;
   const form: ProductForm = { ...serverForm, ...draft };

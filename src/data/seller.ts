@@ -196,7 +196,12 @@ export async function listSellerOrders(): Promise<SellerOrderRecord[]> {
 
 export async function getSellerOrder(id: number): Promise<SellerOrderRecord> {
   const response = await apiRequest<DataResponse<SellerOrderRecord>>(`/seller/order/${id}`);
-  return response.data;
+  const order = response.data;
+  if (order.address) return order;
+
+  // Detail pesanan tidak memuat alamat kirim; daftar pesanan memuatnya.
+  const listed = await listSellerOrders().catch(() => []);
+  return { ...order, address: listed.find((row) => row.id === id)?.address ?? null };
 }
 
 export async function updateSellerOrderStatus(

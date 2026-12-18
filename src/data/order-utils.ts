@@ -1,4 +1,4 @@
-import type { OrderItemRecord, OrderRecord } from '@/types/models';
+import type { OrderRecord } from '@/types/models';
 
 export const SERVICE_FEE = 1000;
 
@@ -57,6 +57,7 @@ export const STATUS_STEPS = [
   'CONFIRM_SELLER',
   'PROSES_PENGERJAAN',
   'CONFIRM_USER',
+  'CONFIRM_RECEIVED',
   'DELIVERY',
   'DITERIMA',
 ];
@@ -64,10 +65,6 @@ export const STATUS_STEPS = [
 export function statusStepIndex(status: string): number {
   const index = STATUS_STEPS.indexOf(status);
   return index < 0 ? -1 : index;
-}
-
-export function pendingImage(item: OrderItemRecord) {
-  return (item.order_image_confirmed ?? []).find((image) => image.status === 'PENDING');
 }
 
 export function deriveServiceFee(order: OrderRecord): number {

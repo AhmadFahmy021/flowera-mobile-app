@@ -29,6 +29,7 @@ import {
   StackMd,
 } from '@/constants/theme';
 import { useAuth } from '@/contexts/auth-context';
+import { useCart } from '@/contexts/cart-context';
 import type { HomeProduct, HomeStore } from '@/data/home/api';
 import { useCategoryProducts, useHomeData } from '@/data/home/use-home-data';
 import { HERO_SLIDES } from '@/data/products/catalog';
@@ -50,7 +51,7 @@ const SEARCH_DEBOUNCE_MS = 300;
 
 const NAV_ITEMS: NavItem[] = [
   { key: 'home', icon: 'home', label: 'Home' },
-  { key: 'orders', icon: 'shopping-bag', label: 'Pesanan' },
+  { key: 'orders', icon: 'shopping-bag', label: 'Orders' },
   { key: 'profile', icon: 'person', label: 'Profile' },
 ];
 
@@ -60,6 +61,7 @@ export default function HomeScreen(): React.JSX.Element {
   const insets = useSafeAreaInsets();
   const { width: windowWidth } = useWindowDimensions();
   const { isAuthenticated } = useAuth();
+  const { itemCount } = useCart();
 
   const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const catalogOffset = useRef<number>(0);
@@ -171,6 +173,19 @@ export default function HomeScreen(): React.JSX.Element {
     <View style={styles.screen}>
       <View style={[styles.header, { paddingTop: insets.top + 12 }]}>
         <Image source={logo} style={styles.logo} contentFit="contain" />
+        <TouchableOpacity
+          onPress={() => router.push(isAuthenticated ? '/cart' : '/login')}
+          hitSlop={10}
+          activeOpacity={0.7}
+          accessibilityRole="button"
+          accessibilityLabel={`Keranjang, ${itemCount} produk`}>
+          <MaterialIcons name="shopping-cart" size={24} color={Colors.primary} />
+          {itemCount > 0 ? (
+            <View style={styles.cartBadge}>
+              <Text style={styles.cartBadgeText}>{itemCount > 99 ? '99+' : itemCount}</Text>
+            </View>
+          ) : null}
+        </TouchableOpacity>
       </View>
 
       <ScrollView
@@ -586,6 +601,23 @@ const styles = StyleSheet.create({
   logo: {
     width: 199,
     height: 28,
+  },
+  cartBadge: {
+    position: 'absolute',
+    top: -6,
+    right: -8,
+    minWidth: 17,
+    height: 17,
+    paddingHorizontal: 4,
+    borderRadius: Radius.full,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: Colors.error,
+  },
+  cartBadgeText: {
+    fontFamily: Fonts.bodySemiBold,
+    fontSize: 9,
+    color: Colors.onError,
   },
 
   scrollView: {

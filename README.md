@@ -36,6 +36,10 @@ di LAN. Override bila backend berjalan di host lain:
 EXPO_PUBLIC_API_URL=http://192.168.1.10:3001/api npx expo start
 ```
 
+Kalau `EXPO_PUBLIC_API_URL` berisi URL publik (mis. tunnel
+`https://flowera-api.ayubi.my.id/api`), nilainya dipakai apa adanya dan
+`EXPO_PUBLIC_API_HOST` diabaikan.
+
 `EXPO_PUBLIC_FILE_URL` mengatur origin gambar upload; default-nya origin API.
 
 ## Get a fresh project

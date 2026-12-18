@@ -1,27 +1,56 @@
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { Image } from 'expo-image';
 import { router, useFocusEffect } from 'expo-router';
-import React, { useCallback } from 'react';
-import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import React, { useCallback, useMemo } from 'react';
+import { RefreshControl, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 
-import { Card, EmptyState, ErrorBanner, LoadingView, OutlineButton, PageScroll, Pill, ScreenHeader, sharedStyles } from '@/components/ui/kit';
+import {
+  Card,
+  EmptyState,
+  ErrorBanner,
+  LoadingView,
+  OutlineButton,
+  PageScroll,
+  Pill,
+  ScreenHeader,
+  SectionTitle,
+  sharedStyles,
+} from '@/components/ui/kit';
 import { resolveAssetUrl } from '@/constants/api';
 import { Colors, Fonts, Radius } from '@/constants/theme';
 import { ApiError } from '@/lib/api-client';
-import { getStore } from '@/data/seller';
+import { getOrderStatusLabel, statusTone } from '@/data/order-utils';
+import { getStore, listSellerOrders, listSellerProducts } from '@/data/seller';
+import { computeSellerStats } from '@/data/seller-stats';
 import { useAsyncData } from '@/hooks/use-async-data';
-import type { StoreRecord } from '@/types/models';
+import type { SellerOrderRecord, StoreRecord } from '@/types/models';
+import { formatRupiah } from '@/utils/format';
+
+const MAX_ACTION_ORDERS = 3;
+
+interface Dashboard {
+  store: StoreRecord | null;
+  /** `null` = gagal dimuat; menu toko tetap bisa dipakai. */
+  orders: SellerOrderRecord[] | null;
+  productCount: number | null;
+}
 
 export default function SellerHomeScreen(): React.JSX.Element {
-  const load = useCallback(async (): Promise<StoreRecord | null> => {
-    try {
-      return await getStore();
-    } catch (caught) {
-      if (caught instanceof ApiError && caught.status === 404) return null;
-      throw caught;
-    }
+  const load = useCallback(async (): Promise<Dashboard> => {
+    const [store, orders, products] = await Promise.all([
+      getStore().catch((caught: unknown) => {
+        if (caught instanceof ApiError && caught.status === 404) return null;
+        throw caught;
+      }),
+      listSellerOrders().catch(() => null),
+      listSellerProducts().catch(() => null),
+    ]);
+    return { store, orders, productCount: products?.length ?? null };
   }, []);
-  const { data: store, loading, error, reload } = useAsyncData(load);
+  const { data, loading, error, reload } = useAsyncData(load);
+  const store = data?.store ?? null;
+  const orders = data?.orders ?? null;
+  const stats = useMemo(() => (orders ? computeSellerStats(orders) : null), [orders]);
 
   useFocusEffect(
     useCallback(() => {
@@ -38,11 +67,14 @@ export default function SellerHomeScreen(): React.JSX.Element {
         subtitle="Kelola penjualan Flowera kamu"
         onBack={() => (router.canGoBack() ? router.back() : router.replace('/profile'))}
       />
-      <PageScroll>
+      <PageScroll
+        refreshControl={
+          <RefreshControl refreshing={loading && data !== null} onRefresh={() => void reload()} />
+        }>
         {error ? <ErrorBanner message={error} onRetry={() => void reload()} /> : null}
-        {loading && !store ? <LoadingView label="Memuat toko..." /> : null}
+        {loading && !data ? <LoadingView label="Memuat toko..." /> : null}
 
-        {!loading && store === null ? (
+        {data && store === null ? (
           <EmptyState
             icon="storefront"
             title="Toko belum dibuat"
@@ -74,6 +106,93 @@ export default function SellerHomeScreen(): React.JSX.Element {
               </View>
             </Card>
 
+            {!store.zip_code ? (
+              <TouchableOpacity
+                style={styles.warning}
+                onPress={() => router.push('/seller/store')}
+                activeOpacity={0.8}
+                accessibilityRole="button">
+                <MaterialIcons name="warning-amber" size={20} color={Colors.error} />
+                <Text style={styles.warningText}>
+                  Kode pos toko belum diisi, jadi pembeli belum bisa checkout. Ketuk untuk
+                  melengkapi alamat.
+                </Text>
+              </TouchableOpacity>
+            ) : null}
+
+            <SectionTitle title="Ringkasan" />
+            {stats ? (
+              <>
+                <Card style={styles.revenueCard}>
+                  <Text style={sharedStyles.muted}>Nilai pesanan bulan ini</Text>
+                  <Text style={styles.revenueValue}>{formatRupiah(stats.paidThisMonth)}</Text>
+                  <Text style={sharedStyles.muted}>
+                    {stats.paidCountThisMonth} pesanan dibayar · Total {formatRupiah(stats.paidTotal)}
+                  </Text>
+                  <Text style={styles.footnote}>Termasuk ongkir dan biaya layanan.</Text>
+                </Card>
+                <View style={styles.statGrid}>
+                  <StatTile icon="fiber-new" label="Pesanan baru" value={stats.newOrders} />
+                  <StatTile icon="construction" label="Dalam proses" value={stats.inProgress} />
+                  <StatTile icon="local-shipping" label="Siap dikirim" value={stats.readyToShip} />
+                  <StatTile icon="task-alt" label="Selesai" value={stats.completed} />
+                  <StatTile icon="inventory-2" label="Produk" value={data?.productCount ?? '-'} />
+                  <StatTile
+                    icon="star"
+                    label="Rating toko"
+                    value={Number(store.rating) > 0 ? Number(store.rating).toFixed(1) : '-'}
+                  />
+                </View>
+
+                <SectionTitle
+                  title="Perlu Ditindaklanjuti"
+                  action={
+                    stats.needsAction.length > MAX_ACTION_ORDERS ? (
+                      <TouchableOpacity onPress={() => router.push('/seller/orders')}>
+                        <Text style={sharedStyles.link}>
+                          Lihat semua ({stats.needsAction.length})
+                        </Text>
+                      </TouchableOpacity>
+                    ) : null
+                  }
+                />
+                {stats.needsAction.length === 0 ? (
+                  <Card>
+                    <Text style={sharedStyles.muted}>
+                      Tidak ada pesanan yang menunggu tindakanmu.
+                    </Text>
+                  </Card>
+                ) : null}
+                {stats.needsAction.slice(0, MAX_ACTION_ORDERS).map((order) => (
+                  <TouchableOpacity
+                    key={order.id}
+                    onPress={() => router.push(`/seller/order/${order.id}`)}
+                    activeOpacity={0.85}>
+                    <Card style={sharedStyles.gap}>
+                      <View style={sharedStyles.between}>
+                        <Text style={sharedStyles.strong}>{order.orderNumber}</Text>
+                        <Pill
+                          label={getOrderStatusLabel(order.status)}
+                          tone={statusTone(order.status)}
+                        />
+                      </View>
+                      <View style={sharedStyles.between}>
+                        <Text style={sharedStyles.muted}>{order.user_id?.name ?? 'Pembeli'}</Text>
+                        <Text style={sharedStyles.strong}>{formatRupiah(order.total)}</Text>
+                      </View>
+                    </Card>
+                  </TouchableOpacity>
+                ))}
+              </>
+            ) : (
+              <ErrorBanner
+                message="Ringkasan pesanan gagal dimuat."
+                onRetry={() => void reload()}
+              />
+            )}
+
+            <SectionTitle title="Kelola Toko" />
+
             <View style={styles.actions}>
               <MenuCard
                 icon="inventory-2"
@@ -97,6 +216,24 @@ export default function SellerHomeScreen(): React.JSX.Element {
           </>
         ) : null}
       </PageScroll>
+    </View>
+  );
+}
+
+function StatTile({
+  icon,
+  label,
+  value,
+}: {
+  icon: keyof typeof MaterialIcons.glyphMap;
+  label: string;
+  value: number | string;
+}): React.JSX.Element {
+  return (
+    <View style={styles.statTile}>
+      <MaterialIcons name={icon} size={18} color={Colors.primary} />
+      <Text style={styles.statValue}>{value}</Text>
+      <Text style={styles.statLabel}>{label}</Text>
     </View>
   );
 }
@@ -139,6 +276,31 @@ const styles = StyleSheet.create({
   },
   logoFallback: {},
   storeName: { fontFamily: Fonts.headlineMedium, fontSize: 20, color: Colors.onSurface },
+  warning: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    padding: 12,
+    borderRadius: Radius.md,
+    backgroundColor: Colors.errorContainer,
+  },
+  warningText: { flex: 1, fontFamily: Fonts.body, fontSize: 12, color: Colors.error },
+  revenueCard: { gap: 4 },
+  revenueValue: { fontFamily: Fonts.headlineMedium, fontSize: 26, color: Colors.primary },
+  footnote: { fontFamily: Fonts.body, fontSize: 10, color: Colors.outline },
+  statGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  statTile: {
+    flexGrow: 1,
+    flexBasis: '30%',
+    gap: 4,
+    padding: 12,
+    borderRadius: Radius.md,
+    borderWidth: 1,
+    borderColor: Colors.outlineVariant,
+    backgroundColor: Colors.surfaceContainerLowest,
+  },
+  statValue: { fontFamily: Fonts.bodyBold, fontSize: 18, color: Colors.onSurface },
+  statLabel: { fontFamily: Fonts.body, fontSize: 11, color: Colors.onSurfaceVariant },
   actions: { gap: 8 },
   menuCard: {
     flexDirection: 'row',

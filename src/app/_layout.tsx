@@ -16,6 +16,7 @@ import * as SplashScreen from 'expo-splash-screen';
 import React, { useEffect } from 'react';
 
 import { AuthProvider, useAuth } from '@/contexts/auth-context';
+import { CartProvider } from '@/contexts/cart-context';
 
 SplashScreen.preventAutoHideAsync();
 
@@ -53,6 +54,7 @@ function RootNavigator({ fontsReady }: { fontsReady: boolean }): React.JSX.Eleme
         <Stack.Screen name="password" />
         <Stack.Screen name="orders" />
         <Stack.Screen name="order/[id]" />
+        <Stack.Screen name="cart" />
         <Stack.Screen name="checkout" />
         <Stack.Screen name="addresses" />
         <Stack.Screen name="address/[id]" />
@@ -92,7 +94,9 @@ export default function RootLayout() {
 
   return (
     <AuthProvider>
-      <RootNavigator fontsReady={fontsLoaded || Boolean(fontError)} />
+      <CartProvider>
+        <RootNavigator fontsReady={fontsLoaded || Boolean(fontError)} />
+      </CartProvider>
     </AuthProvider>
   );
 }

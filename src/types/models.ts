@@ -184,7 +184,6 @@ export interface OrderItemRecord {
   product_id: ProductApiRecord;
   product_variant_id?: ProductVariantRecord | null;
   store_id: StoreRecord;
-  order_image_confirmed?: OrderImageConfirmedRecord[];
 }
 
 export interface OrderRecord {

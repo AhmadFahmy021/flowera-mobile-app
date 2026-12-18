@@ -21,6 +21,7 @@ import {
 } from '@/components/ui/kit';
 import { resolveAssetUrl } from '@/constants/api';
 import { Colors, Fonts, Radius } from '@/constants/theme';
+import { useCart } from '@/contexts/cart-context';
 import { listAddresses } from '@/data/account';
 import {
   buildCheckoutItem,
@@ -38,11 +39,12 @@ import type {
 import { formatRupiah } from '@/utils/format';
 
 export default function CheckoutScreen(): React.JSX.Element {
-  const [draft] = useState(getCheckoutDraft());
+  const [draft] = useState(getCheckoutDraft);
+  const { removeItems } = useCart();
   const [selectedAddress, setSelectedAddress] = useState<number | null>(null);
   const [showAddresses, setShowAddresses] = useState(false);
   const [selectedShipping, setSelectedShipping] = useState<Record<string, number>>({});
-  const [note, setNote] = useState(draft?.note ?? '');
+  const [note, setNote] = useState('');
   const [placing, setPlacing] = useState(false);
   const [result, setResult] = useState<CheckoutResult | null>(null);
 
@@ -61,12 +63,12 @@ export default function CheckoutScreen(): React.JSX.Element {
     }, [reloadAddresses])
   );
 
-  const orderItems = useMemo(() => (draft ? [buildCheckoutItem(draft)] : []), [draft]);
+  const orderItems = useMemo(() => draft.map(buildCheckoutItem), [draft]);
 
   const previewLoad = useCallback(async () => {
-    if (!draft || !activeAddressId || orderItems.length === 0) return null;
+    if (!activeAddressId || orderItems.length === 0) return null;
     return previewCheckout(activeAddressId, orderItems);
-  }, [draft, activeAddressId, orderItems]);
+  }, [activeAddressId, orderItems]);
 
   const previewState = useAsyncData(previewLoad);
   const preview = previewState.data;
@@ -93,7 +95,7 @@ export default function CheckoutScreen(): React.JSX.Element {
   const currentAddress = addresses.find((item) => item.id === activeAddressId) ?? null;
 
   const handlePlaceOrder = async (): Promise<void> => {
-    if (!draft || !activeAddressId) return;
+    if (!activeAddressId || orderItems.length === 0) return;
     if (shippingRows.some((row) => !row.cost)) {
       Alert.alert('Kurir belum dipilih', 'Pilih layanan pengiriman untuk setiap toko.');
       return;
@@ -117,6 +119,8 @@ export default function CheckoutScreen(): React.JSX.Element {
         note: note.trim() || undefined,
       });
       clearCheckoutDraft();
+      // Backend tidak mengosongkan keranjang setelah checkout.
+      removeItems(draft.flatMap((item) => item.cartItemId ?? []));
       setResult(order);
     } catch (caught) {
       Alert.alert('Checkout gagal', caught instanceof Error ? caught.message : 'Coba lagi.');
@@ -125,7 +129,7 @@ export default function CheckoutScreen(): React.JSX.Element {
     }
   };
 
-  if (!draft) {
+  if (draft.length === 0) {
     return (
       <View style={styles.screen}>
         <ScreenHeader title="Checkout" onBack={() => router.back()} />
@@ -234,32 +238,34 @@ export default function CheckoutScreen(): React.JSX.Element {
         )}
 
         <SectionTitle title="Produk" />
-        <Card style={styles.productCard}>
-          {draft.imageUrl ? (
-            <Image
-              source={{ uri: resolveAssetUrl(draft.imageUrl) ?? undefined }}
-              style={styles.thumb}
-              contentFit="cover"
-            />
-          ) : null}
-          <View style={styles.productInfo}>
-            <Text style={styles.productName}>{draft.productName}</Text>
-            {draft.variantTitle ? (
-              <Text style={sharedStyles.muted}>Varian: {draft.variantTitle}</Text>
+        {draft.map((item, index) => (
+          <Card key={item.cartItemId ?? `item-${index}`} style={styles.productCard}>
+            {item.imageUrl ? (
+              <Image
+                source={{ uri: resolveAssetUrl(item.imageUrl) ?? undefined }}
+                style={styles.thumb}
+                contentFit="cover"
+              />
             ) : null}
-            {draft.addons.length > 0 ? (
+            <View style={styles.productInfo}>
+              <Text style={styles.productName}>{item.productName}</Text>
+              {item.variantTitle ? (
+                <Text style={sharedStyles.muted}>Varian: {item.variantTitle}</Text>
+              ) : null}
+              {item.addons.length > 0 ? (
+                <Text style={sharedStyles.muted}>
+                  Add-on: {item.addons.map((addon) => addon.name).join(', ')}
+                </Text>
+              ) : null}
               <Text style={sharedStyles.muted}>
-                Add-on: {draft.addons.map((addon) => addon.name).join(', ')}
+                {item.quantity} x {formatRupiah(item.price)}
               </Text>
-            ) : null}
-            <Text style={sharedStyles.muted}>
-              {draft.quantity} x {formatRupiah(draft.price)}
-            </Text>
-            <Text style={styles.productSubtotal}>
-              {formatRupiah(draft.price * draft.quantity)}
-            </Text>
-          </View>
-        </Card>
+              <Text style={styles.productSubtotal}>
+                {formatRupiah(item.price * item.quantity)}
+              </Text>
+            </View>
+          </Card>
+        ))}
 
         <SectionTitle title="Pengiriman" />
         {previewState.loading ? <LoadingView label="Menghitung ongkir..." /> : null}
@@ -271,12 +277,13 @@ export default function CheckoutScreen(): React.JSX.Element {
         ) : null}
 
         {preview?.shipping_options.map((option) => {
-          const selected = selectedShipping[String(option.store_id)] ?? 0;
+          const selected = shippingRows.find((row) => row.storeId === option.store_id)?.index;
           return (
             <Card key={option.store_id} style={sharedStyles.gap}>
               <View style={sharedStyles.between}>
                 <Text style={sharedStyles.strong}>
-                  Toko #{option.store_id}
+                  {draft.find((item) => item.storeId === option.store_id)?.storeName ??
+                    `Toko #${option.store_id}`}
                 </Text>
                 <Text style={sharedStyles.muted}>{option.weight} gram</Text>
               </View>

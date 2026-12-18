@@ -33,7 +33,7 @@ import {
   statusTone,
 } from '@/data/order-utils';
 import { useAsyncData } from '@/hooks/use-async-data';
-import type { OrderItemRecord, PaymentStatus } from '@/types/models';
+import type { PaymentStatus } from '@/types/models';
 import { formatRupiah } from '@/utils/format';
 
 function formatDateTime(value?: string | null): string {
@@ -140,11 +140,12 @@ export default function OrderDetailScreen(): React.JSX.Element {
     );
   };
 
-  const handleReceived = (item: OrderItemRecord): void => {
+  /** Endpoint menerima ID item, tetapi backend menyelesaikan seluruh pesanan. */
+  const handleReceived = (orderItemId: number): void => {
     void (async () => {
       setBusy(true);
       try {
-        await updateOrderItemStatus(item.id, 'DITERIMA');
+        await updateOrderItemStatus(orderItemId, 'DITERIMA');
         await reload();
       } catch (caught) {
         Alert.alert('Gagal', caught instanceof Error ? caught.message : 'Coba lagi.');
@@ -153,6 +154,17 @@ export default function OrderDetailScreen(): React.JSX.Element {
       }
     })();
   };
+
+  // Foto hasil menempel ke pesanan (bukan item); yang terbaru tampil dulu.
+  const proofs = (order?.order_image_confirmed ?? [])
+    .filter((proof) => proof.status !== 'REJECTED')
+    .sort((a, b) => b.id - a.id);
+  // Foto sudah PENDING sejak diunggah, tetapi persetujuan baru diminta seller
+  // saat status pesanan menjadi CONFIRM_USER.
+  const pendingProofId =
+    order?.status === 'CONFIRM_USER'
+      ? proofs.find((proof) => proof.status === 'PENDING')?.id
+      : undefined;
 
   const storedPayment = order?.payment_order ?? null;
   // `GET /payment/status` bisa gagal saat Midtrans tidak terjangkau; QR yang
@@ -244,12 +256,6 @@ export default function OrderDetailScreen(): React.JSX.Element {
             <SectionTitle title="Produk" />
             {order.order_item.map((item) => {
               const image = resolveAssetUrl(item.product_id?.product_image?.[0]?.image_url);
-              const pending = (item.order_image_confirmed ?? []).find(
-                (proof) => proof.status === 'PENDING'
-              );
-              const proofImages = (item.order_image_confirmed ?? []).filter(
-                (proof) => proof.status !== 'REJECTED'
-              );
 
               return (
                 <Card key={item.id} style={styles.itemCard}>
@@ -282,69 +288,81 @@ export default function OrderDetailScreen(): React.JSX.Element {
                       {formatRupiah(item.shipping_cost ?? 0)}
                     </Text>
                   </View>
-
-                  {proofImages.map((proof) => {
-                    const proofUrl = resolveAssetUrl(proof.image_url);
-                    return (
-                      <View key={proof.id} style={styles.proof}>
-                        <Text style={styles.proofTitle}>Foto hasil pesanan</Text>
-                        {proofUrl ? (
-                          <Image source={{ uri: proofUrl }} style={styles.proofImage} contentFit="cover" />
-                        ) : null}
-                        {proof.note ? <Text style={sharedStyles.muted}>{proof.note}</Text> : null}
-                        <Pill
-                          label={proof.status === 'CONFIRMED' ? 'Disetujui' : proof.status === 'REJECTED' ? 'Revisi' : 'Menunggu konfirmasi'}
-                          tone={proof.status === 'CONFIRMED' ? 'success' : proof.status === 'REJECTED' ? 'error' : 'warning'}
-                        />
-                        {pending?.id === proof.id ? (
-                          <View style={styles.actionRow}>
-                            <OutlineButton
-                              label="Minta Revisi"
-                              tone="danger"
-                              disabled={busy}
-                              onPress={() => handleImageDecision(proof.id, 'REJECTED')}
-                            />
-                            <OutlineButton
-                              label="Sesuai"
-                              disabled={busy}
-                              onPress={() => handleImageDecision(proof.id, 'CONFIRMED')}
-                            />
-                          </View>
-                        ) : null}
-                      </View>
-                    );
-                  })}
-
-                  {item.status === 'DELIVERY' ? (
-                    <FilledButton
-                      label="Pesanan Diterima"
-                      icon="inventory-2"
-                      loading={busy}
-                      onPress={() => handleReceived(item)}
-                    />
-                  ) : null}
                 </Card>
               );
             })}
 
-            <SectionTitle title="Alamat Pengiriman" />
-            <Card style={sharedStyles.gap}>
-              <Text style={sharedStyles.strong}>{order.address?.nama_penerima ?? '-'}</Text>
-              <Text style={sharedStyles.muted}>{order.address?.no_hp ?? '-'}</Text>
-              <Text style={sharedStyles.body}>
-                {[
-                  order.address?.address,
-                  order.address?.subdistrict_name,
-                  order.address?.district_name,
-                  order.address?.city_name,
-                  order.address?.province_name,
-                  order.address?.zip_code,
-                ]
-                  .filter(Boolean)
-                  .join(', ') || '-'}
-              </Text>
-              {order.note ? <Text style={styles.note}>Catatan: {order.note}</Text> : null}
-            </Card>
+            {proofs.length > 0 ? (
+              <>
+                <SectionTitle title="Foto Hasil Pesanan" />
+                {proofs.map((proof) => {
+                  const proofUrl = resolveAssetUrl(proof.image_url);
+                  return (
+                    <Card key={proof.id} style={styles.proof}>
+                      {proofUrl ? (
+                        <Image
+                          source={{ uri: proofUrl }}
+                          style={styles.proofImage}
+                          contentFit="cover"
+                        />
+                      ) : null}
+                      {proof.note ? <Text style={sharedStyles.muted}>{proof.note}</Text> : null}
+                      <Pill
+                        label={proof.status === 'CONFIRMED' ? 'Disetujui' : 'Menunggu konfirmasi'}
+                        tone={proof.status === 'CONFIRMED' ? 'success' : 'warning'}
+                      />
+                      {proof.id === pendingProofId ? (
+                        <View style={styles.actionRow}>
+                          <OutlineButton
+                            label="Minta Revisi"
+                            tone="danger"
+                            disabled={busy}
+                            onPress={() => handleImageDecision(proof.id, 'REJECTED')}
+                          />
+                          <OutlineButton
+                            label="Sesuai"
+                            disabled={busy}
+                            onPress={() => handleImageDecision(proof.id, 'CONFIRMED')}
+                          />
+                        </View>
+                      ) : null}
+                    </Card>
+                  );
+                })}
+              </>
+            ) : null}
+
+            {order.status === 'DELIVERY' && order.order_item.length > 0 ? (
+              <FilledButton
+                label="Pesanan Diterima"
+                icon="inventory-2"
+                loading={busy}
+                onPress={() => handleReceived(order.order_item[0].id)}
+              />
+            ) : null}
+
+            {order.address ? (
+              <>
+                <SectionTitle title="Alamat Pengiriman" />
+                <Card style={sharedStyles.gap}>
+                  <Text style={sharedStyles.strong}>{order.address.nama_penerima}</Text>
+                  <Text style={sharedStyles.muted}>{order.address.no_hp}</Text>
+                  <Text style={sharedStyles.body}>
+                    {[
+                      order.address.address,
+                      order.address.subdistrict_name,
+                      order.address.district_name,
+                      order.address.city_name,
+                      order.address.province_name,
+                      order.address.zip_code,
+                    ]
+                      .filter(Boolean)
+                      .join(', ')}
+                  </Text>
+                </Card>
+              </>
+            ) : null}
+            {order.note ? <Text style={styles.note}>Catatan: {order.note}</Text> : null}
 
             <SectionTitle title="Rincian Pembayaran" />
             <Card style={sharedStyles.gap}>
@@ -427,8 +445,7 @@ const styles = StyleSheet.create({
   itemName: { fontFamily: Fonts.bodySemiBold, fontSize: 13, color: Colors.onSurface },
   itemSubtotal: { fontFamily: Fonts.bodySemiBold, fontSize: 12, color: Colors.primary },
   shippingRow: { flexDirection: 'row', gap: 6, alignItems: 'center' },
-  proof: { gap: 8, borderTopWidth: 1, borderTopColor: Colors.outlineVariant, paddingTop: 10 },
-  proofTitle: { fontFamily: Fonts.bodySemiBold, fontSize: 12, color: Colors.onSurface },
+  proof: { gap: 8 },
   proofImage: { width: '100%', height: 180, borderRadius: Radius.md },
   actionRow: { flexDirection: 'row', gap: 8 },
   note: { fontFamily: Fonts.body, fontSize: 12, color: Colors.primary },

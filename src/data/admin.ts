@@ -128,8 +128,7 @@ export async function deleteCategory(id: number): Promise<void> {
 
 export async function listSubCategories(): Promise<SubCategoryRecord[]> {
   const response = await apiRequest<DataResponse<SubCategoryRecord[]>>(
-    '/admin/sub-product-categories',
-    { auth: false }
+    '/admin/sub-product-categories'
   );
   return response.data ?? [];
 }

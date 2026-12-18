@@ -58,6 +58,11 @@ export async function placeOrder(input: {
       address_id: input.addressId,
       order_items: input.orderItems,
       shipping: input.shipping,
+      courier: [
+        ...new Set(input.shipping.map((row) => row.courier_code).filter(Boolean)),
+      ].join(':'),
+      // Satu-satunya metode yang didukung backend saat ini.
+      paymentMethod: 'QRIS',
       note: input.note,
     },
   });

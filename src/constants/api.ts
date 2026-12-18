@@ -24,8 +24,9 @@ function stripTrailingSlash(value: string): string {
  * `EXPO_PUBLIC_API_URL`.
  *
  * `EXPO_PUBLIC_API_URL` menunjuk host publik (backend remote) → dipakai apa
- * adanya, juga di release build. API di mesin lain dalam LAN → set
- * `EXPO_PUBLIC_API_HOST`. Mode `expo start --localhost` (adb reverse) tidak
+ * adanya, juga di release build, dan `EXPO_PUBLIC_API_HOST` diabaikan. API di
+ * mesin lain dalam LAN → set `EXPO_PUBLIC_API_HOST`. Mode
+ * `expo start --localhost` (adb reverse) tidak
  * membawa IP LAN di manifest, jadi `EXPO_PUBLIC_API_HOST` juga yang dipakai.
  */
 function resolveApiBaseUrl(): string {
@@ -34,15 +35,16 @@ function resolveApiBaseUrl(): string {
   const configuredHost = /^[a-z][a-z0-9+.-]*:\/\/([^/:?#]+)/i.exec(configured)?.[1] ?? '';
   const port = Number(/^\w+:\/\/[^/:?#]+:(\d+)/.exec(configured)?.[1]) || DEFAULT_API_PORT;
 
-  const explicitHost = process.env.EXPO_PUBLIC_API_HOST?.trim();
-  if (explicitHost) return `http://${explicitHost}:${port}${API_SUFFIX}`;
-
   const isRemoteBackend =
     configuredHost !== '' &&
     !LOOPBACK_HOST.test(configuredHost) &&
     !PRIVATE_IPV4.test(configuredHost);
+  if (isRemoteBackend) return stripTrailingSlash(configured);
 
-  if (!__DEV__ || isRemoteBackend) {
+  const explicitHost = process.env.EXPO_PUBLIC_API_HOST?.trim();
+  if (explicitHost) return `http://${explicitHost}:${port}${API_SUFFIX}`;
+
+  if (!__DEV__) {
     return stripTrailingSlash(configured || `http://localhost:${port}${API_SUFFIX}`);
   }
 

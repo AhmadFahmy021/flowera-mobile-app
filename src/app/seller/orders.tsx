@@ -69,9 +69,7 @@ export default function SellerOrdersScreen(): React.JSX.Element {
                 <Pill label={getOrderStatusLabel(order.status)} tone={statusTone(order.status)} />
               </View>
               <View style={sharedStyles.between}>
-                <Text style={sharedStyles.muted}>
-                  {order.order_item?.length ?? 0} item
-                </Text>
+                <Text style={sharedStyles.muted}>Total pesanan</Text>
                 <Text style={styles.total}>{formatRupiah(order.total)}</Text>
               </View>
             </Card>

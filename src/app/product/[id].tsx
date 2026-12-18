@@ -24,6 +24,7 @@ import {
   StackMd,
 } from '@/constants/theme';
 import { useAuth } from '@/contexts/auth-context';
+import { useCart } from '@/contexts/cart-context';
 import { setCheckoutDraft } from '@/data/checkout-draft';
 import {
   fetchProductById,
@@ -51,6 +52,7 @@ function formatDeliveryEta(): string {
 export default function ProductDetailScreen(): React.JSX.Element {
   const insets = useSafeAreaInsets();
   const { isAuthenticated } = useAuth();
+  const { addItem } = useCart();
   const { id } = useLocalSearchParams<{ id: string; source?: string }>();
 
   const [product, setProduct] = useState<ProductRecord | null>(null);
@@ -59,6 +61,7 @@ export default function ProductDetailScreen(): React.JSX.Element {
   const [reloadToken, setReloadToken] = useState<number>(0);
   const [selectedImageKey, setSelectedImageKey] = useState<string>('');
   const [selectedAddons, setSelectedAddons] = useState<ProductAddon[]>([]);
+  const [addingToCart, setAddingToCart] = useState<boolean>(false);
   const [isSaved, setIsSaved] = useState<boolean>(false);
   const [reviewQuery, setReviewQuery] = useState<string>('');
   const [showAllReviews, setShowAllReviews] = useState<boolean>(false);
@@ -177,8 +180,34 @@ export default function ProductDetailScreen(): React.JSX.Element {
     Alert.alert('Chat', `Mulai chat dengan ${product?.store.name ?? 'penjual'}.`);
   };
 
-  const handleAddToCart = (): void => {
-    Alert.alert('Keranjang', 'Fitur keranjang sedang dalam pengembangan.');
+  const handleOpenCart = (): void => {
+    router.push(isAuthenticated ? '/cart' : '/login');
+  };
+
+  const handleAddToCart = async (): Promise<void> => {
+    if (!product || addingToCart) return;
+    if (!isAuthenticated) {
+      router.push('/login');
+      return;
+    }
+
+    setAddingToCart(true);
+    try {
+      await addItem({
+        productId: product.id,
+        variantId: selectedVariant?.id,
+        addonIds: selectedAddons.map((addon) => addon.id),
+        quantity: 1,
+      });
+      Alert.alert('Keranjang', `${product.name} ditambahkan ke keranjang.`, [
+        { text: 'Lanjut Belanja', style: 'cancel' },
+        { text: 'Lihat Keranjang', onPress: () => router.push('/cart') },
+      ]);
+    } catch (caught) {
+      Alert.alert('Gagal', caught instanceof Error ? caught.message : 'Coba lagi.');
+    } finally {
+      setAddingToCart(false);
+    }
   };
 
   const handleOrderNow = (): void => {
@@ -188,20 +217,21 @@ export default function ProductDetailScreen(): React.JSX.Element {
       return;
     }
 
-    setCheckoutDraft({
-      productId: product.id,
-      productName: product.name,
-      imageUrl: selectedItem?.imageUrl ?? product.images[0]?.imageUrl,
-      storeId: product.store.id,
-      storeName: product.store.name,
-      price: variantPrice,
-      weight: product.weight,
-      variantId: selectedVariant?.id,
-      variantTitle: selectedVariant?.title,
-      addonIds: selectedAddons.map((addon) => addon.id),
-      addons: selectedAddons.map((addon) => ({ name: addon.title, price: addon.price })),
-      quantity: 1,
-    });
+    setCheckoutDraft([
+      {
+        productId: product.id,
+        productName: product.name,
+        imageUrl: selectedItem?.imageUrl ?? product.images[0]?.imageUrl,
+        storeId: product.store.id,
+        storeName: product.store.name,
+        price: totalPrice,
+        weight: product.weight,
+        variantId: selectedVariant?.id,
+        variantTitle: selectedVariant?.title,
+        addons: selectedAddons.map((addon) => ({ name: addon.title, price: addon.price })),
+        quantity: 1,
+      },
+    ]);
     router.push('/checkout');
   };
 
@@ -294,8 +324,10 @@ export default function ProductDetailScreen(): React.JSX.Element {
               <View style={styles.heroHeaderRight}>
                 <TouchableOpacity
                   style={styles.heroIconButton}
-                  onPress={handleOpenChat}
-                  activeOpacity={0.8}>
+                  onPress={handleOpenCart}
+                  activeOpacity={0.8}
+                  accessibilityRole="button"
+                  accessibilityLabel="Buka keranjang">
                   <MaterialIcons name="shopping-cart" size={19} color={Colors.onSurface} />
                 </TouchableOpacity>
                 <TouchableOpacity
@@ -598,8 +630,16 @@ export default function ProductDetailScreen(): React.JSX.Element {
             <MaterialIcons name="chat-bubble-outline" size={22} color={Colors.onSurface} />
             <Text style={styles.bottomIconLabel}>Chat</Text>
           </TouchableOpacity>
-          <TouchableOpacity style={styles.bottomCart} onPress={handleAddToCart} activeOpacity={0.85}>
-            <MaterialIcons name="add-shopping-cart" size={22} color={Colors.onPrimary} />
+          <TouchableOpacity
+            style={styles.bottomCart}
+            onPress={() => void handleAddToCart()}
+            disabled={addingToCart}
+            activeOpacity={0.85}>
+            {addingToCart ? (
+              <ActivityIndicator size="small" color={Colors.onPrimary} />
+            ) : (
+              <MaterialIcons name="add-shopping-cart" size={22} color={Colors.onPrimary} />
+            )}
             <Text style={styles.bottomCartLabel}>Keranjang</Text>
           </TouchableOpacity>
           <TouchableOpacity style={styles.bottomBuy} onPress={handleOrderNow} activeOpacity={0.9}>

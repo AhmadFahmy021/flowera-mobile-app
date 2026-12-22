@@ -26,6 +26,7 @@ import {
   uploadOrderProof,
 } from '@/data/seller';
 import { useAsyncData } from '@/hooks/use-async-data';
+import { useOrderPush } from '@/hooks/use-order-push';
 import { formatRupiah } from '@/utils/format';
 
 const NEXT_STATUS: Record<string, { next: string; label: string; icon: keyof typeof MaterialIcons.glyphMap }> = {
@@ -48,6 +49,11 @@ export default function SellerOrderDetailScreen(): React.JSX.Element {
       void reload();
     }, [reload])
   );
+
+  // Push status pesanan ini masuk saat layar terbuka → muat ulang.
+  useOrderPush((push) => {
+    if (push.orderId === orderId) void reload();
+  });
 
   const moveTo = async (status: string, label: string): Promise<void> => {
     setBusy(true);

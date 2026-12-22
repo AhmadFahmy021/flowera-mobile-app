@@ -42,6 +42,40 @@ Kalau `EXPO_PUBLIC_API_URL` berisi URL publik (mis. tunnel
 
 `EXPO_PUBLIC_FILE_URL` mengatur origin gambar upload; default-nya origin API.
 
+## Push notification status pesanan
+
+Pembeli dan penjual menerima push notification setiap status pesanan berubah
+(dibayar, dikonfirmasi penjual, dikerjakan, foto hasil siap dicek, revisi,
+dikirim, diterima). Tap notifikasi membuka detail pesanan (`/order/<id>` untuk
+pembeli, `/seller/order/<id>` untuk penjual). Status token dan tombol
+"Kirim Notifikasi Uji" ada di **Profil → Notifikasi**.
+
+- Kode aplikasi: `src/lib/push-notifications.ts` (izin, channel `orders`,
+  Expo push token), `src/contexts/push-context.tsx` (daftar token ke backend
+  setiap login), `src/hooks/use-notification-observer.ts` (terima notifikasi
+  dan perutean saat di-tap).
+- Backend: modul `src/push` (tabel `PUSH_TOKEN`, endpoint
+  `/api/user/push-token`, pengiriman lewat Expo Push API).
+
+Push remote **tidak jalan di Expo Go Android** (sejak SDK 53); pakai
+development build. Setup sekali:
+
+1. `npx eas-cli@latest init` — membuat project EAS dan menulis
+   `extra.eas.projectId` ke `app.json`.
+2. Firebase Console → buat project → tambah aplikasi Android dengan package
+   `com.flowera.praktikum` → unduh `google-services.json` ke root project ini.
+3. Firebase → Project settings → Service accounts → *Generate new private key*,
+   lalu unggah lewat `npx eas-cli@latest credentials` (Android → development →
+   Google Service Account → *Manage your Google Service Account Key for Push
+   Notifications (FCM V1)*). File kunci ini **jangan** di-commit.
+4. `npx eas-cli@latest build --profile development --platform android`, pasang
+   APK-nya, lalu `npx expo start` dan buka lewat development build.
+5. Backend: `pnpm migration:run` (membuat tabel `PUSH_TOKEN`), lalu restart API.
+
+Uji manual: salin Expo push token dari **Profil → Notifikasi** ke
+<https://expo.dev/notifications>, dengan `channelId` `orders` dan data
+`{"url": "/orders"}`.
+
 ## Get a fresh project
 
 When you're ready, run:

@@ -56,6 +56,7 @@ export default function ProfileScreen(): React.JSX.Element {
   const menu: MenuItem[] = [
     { icon: 'receipt-long', label: 'Pesanan Saya', description: 'Lacak dan konfirmasi pesanan', route: '/orders' },
     { icon: 'location-on', label: 'Alamat Pengiriman', description: 'Kelola alamat penerima', route: '/addresses' },
+    { icon: 'notifications-none', label: 'Notifikasi', description: 'Push notification status pesanan', route: '/notifications' },
     { icon: 'edit', label: 'Edit Profil', description: 'Data diri dan nomor HP', route: '/profile-edit' },
     { icon: 'lock-outline', label: 'Ubah Password', description: 'Amankan akun kamu', route: '/password' },
   ];

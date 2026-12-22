@@ -16,6 +16,7 @@ import { Colors, Fonts } from '@/constants/theme';
 import { getOrderStatusLabel, statusTone } from '@/data/order-utils';
 import { listSellerOrders } from '@/data/seller';
 import { useAsyncData } from '@/hooks/use-async-data';
+import { useOrderPush } from '@/hooks/use-order-push';
 import { formatRupiah } from '@/utils/format';
 
 export default function SellerOrdersScreen(): React.JSX.Element {
@@ -28,6 +29,11 @@ export default function SellerOrdersScreen(): React.JSX.Element {
       void reload();
     }, [reload])
   );
+
+  // Ada push status pesanan → daftar ikut diperbarui.
+  useOrderPush(() => {
+    void reload();
+  });
 
   return (
     <View style={styles.screen}>

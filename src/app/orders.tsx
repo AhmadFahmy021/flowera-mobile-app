@@ -25,6 +25,7 @@ import {
   statusTone,
 } from '@/data/order-utils';
 import { useAsyncData } from '@/hooks/use-async-data';
+import { useOrderPush } from '@/hooks/use-order-push';
 import type { OrderRecord } from '@/types/models';
 import { formatRupiah } from '@/utils/format';
 
@@ -47,6 +48,11 @@ export default function OrdersScreen(): React.JSX.Element {
       void reload();
     }, [reload])
   );
+
+  // Ada push status pesanan → daftar ikut diperbarui.
+  useOrderPush(() => {
+    void reload();
+  });
 
   const orders = useMemo(() => {
     const rows = data ?? [];

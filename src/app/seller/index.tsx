@@ -23,6 +23,7 @@ import { getOrderStatusLabel, statusTone } from '@/data/order-utils';
 import { getStore, listSellerOrders, listSellerProducts } from '@/data/seller';
 import { computeSellerStats } from '@/data/seller-stats';
 import { useAsyncData } from '@/hooks/use-async-data';
+import { useOrderPush } from '@/hooks/use-order-push';
 import type { SellerOrderRecord, StoreRecord } from '@/types/models';
 import { formatRupiah } from '@/utils/format';
 
@@ -57,6 +58,11 @@ export default function SellerHomeScreen(): React.JSX.Element {
       void reload();
     }, [reload])
   );
+
+  // Ada push status pesanan → daftar ikut diperbarui.
+  useOrderPush(() => {
+    void reload();
+  });
 
   const logo = resolveAssetUrl(store?.logo ?? null);
 

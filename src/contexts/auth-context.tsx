@@ -8,6 +8,7 @@ import React, {
 } from 'react';
 
 import { changePassword, login, me, register, logout, uploadAvatar } from '@/data/auth';
+import { removeRegisteredPushToken } from '@/data/push';
 import {
   ApiError,
   loadApiTokens,
@@ -166,6 +167,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }): React
 
   const signOut = useCallback(async (): Promise<void> => {
     try {
+      // Lepas token push selagi sesi masih valid, supaya notifikasi pesanan
+      // akun ini tidak lagi masuk ke perangkat setelah logout.
+      await removeRegisteredPushToken().catch(() => undefined);
       await logout();
     } catch {
       // A dead/expired session still has to be cleared locally.

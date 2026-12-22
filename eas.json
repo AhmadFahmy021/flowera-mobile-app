@@ -1,0 +1,35 @@
+{
+  "cli": {
+    "version": ">= 28.0.0",
+    "appVersionSource": "remote"
+  },
+  "build": {
+    "development": {
+      "developmentClient": true,
+      "distribution": "internal",
+      "android": {
+        "buildType": "apk"
+      }
+    },
+    "preview": {
+      "distribution": "internal",
+      "android": {
+        "buildType": "apk"
+      },
+      "env": {
+        "EXPO_PUBLIC_API_URL": "https://flowera-api.ayubi.my.id/api",
+        "EXPO_PUBLIC_REGIONAL_API_URL": "https://regions-api-m3so.vercel.app/api"
+      }
+    },
+    "production": {
+      "autoIncrement": true,
+      "env": {
+        "EXPO_PUBLIC_API_URL": "https://flowera-api.ayubi.my.id/api",
+        "EXPO_PUBLIC_REGIONAL_API_URL": "https://regions-api-m3so.vercel.app/api"
+      }
+    }
+  },
+  "submit": {
+    "production": {}
+  }
+}

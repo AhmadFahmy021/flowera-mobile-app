@@ -17,12 +17,17 @@ import React, { useEffect } from 'react';
 
 import { AuthProvider, useAuth } from '@/contexts/auth-context';
 import { CartProvider } from '@/contexts/cart-context';
+import { PushProvider } from '@/contexts/push-context';
+import { useNotificationObserver } from '@/hooks/use-notification-observer';
 
 SplashScreen.preventAutoHideAsync();
 
 function RootNavigator({ fontsReady }: { fontsReady: boolean }): React.JSX.Element | null {
   const { isAuthenticated, loading } = useAuth();
   const ready = fontsReady && !loading;
+
+  // Terima push + buka layar pesanan saat notifikasi di-tap.
+  useNotificationObserver(ready, isAuthenticated);
 
   useEffect(() => {
     if (ready) {
@@ -52,6 +57,7 @@ function RootNavigator({ fontsReady }: { fontsReady: boolean }): React.JSX.Eleme
         <Stack.Screen name="avatar-camera" />
         <Stack.Screen name="profile-edit" />
         <Stack.Screen name="password" />
+        <Stack.Screen name="notifications" />
         <Stack.Screen name="orders" />
         <Stack.Screen name="order/[id]" />
         <Stack.Screen name="cart" />
@@ -94,9 +100,11 @@ export default function RootLayout() {
 
   return (
     <AuthProvider>
-      <CartProvider>
-        <RootNavigator fontsReady={fontsLoaded || Boolean(fontError)} />
-      </CartProvider>
+      <PushProvider>
+        <CartProvider>
+          <RootNavigator fontsReady={fontsLoaded || Boolean(fontError)} />
+        </CartProvider>
+      </PushProvider>
     </AuthProvider>
   );
 }

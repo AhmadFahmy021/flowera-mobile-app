@@ -33,6 +33,7 @@ import {
   statusTone,
 } from '@/data/order-utils';
 import { useAsyncData } from '@/hooks/use-async-data';
+import { useOrderPush } from '@/hooks/use-order-push';
 import type { PaymentStatus } from '@/types/models';
 import { formatRupiah } from '@/utils/format';
 
@@ -70,6 +71,11 @@ export default function OrderDetailScreen(): React.JSX.Element {
       void reload();
     }, [reload])
   );
+
+  // Push status pesanan ini masuk saat layar terbuka → muat ulang.
+  useOrderPush((push) => {
+    if (push.orderId === orderId) void reload();
+  });
 
   useEffect(() => {
     if (!order || order.status !== 'UNPAID') return;

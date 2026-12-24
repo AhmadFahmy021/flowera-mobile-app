@@ -1,10 +1,11 @@
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
-import { router } from 'expo-router';
-import React, { useState } from 'react';
-import { Alert, Linking, Platform, Share, StyleSheet, Text, View } from 'react-native';
+import { router, useFocusEffect } from 'expo-router';
+import React, { useCallback, useState } from 'react';
+import { Alert, ActivityIndicator, Linking, Platform, Share, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 
 import {
   Card,
+  DateField,
   ErrorBanner,
   FilledButton,
   OutlineButton,
@@ -14,11 +15,22 @@ import {
   SectionTitle,
   sharedStyles,
 } from '@/components/ui/kit';
-import { Colors, Radius } from '@/constants/theme';
+import { Colors, Fonts, Radius } from '@/constants/theme';
 import { useAuth } from '@/contexts/auth-context';
 import { usePush } from '@/contexts/push-context';
 import { sendTestPush, type PushTestResult } from '@/data/push';
+import {
+  cancelAllLocalNotifications,
+  cancelLocalNotification,
+  listLocalNotifications,
+  localUnsupportedReason,
+  scheduleLocalNotification,
+  type ScheduledLocalNotification,
+  type LocalNotificationContent,
+  type LocalTrigger,
+} from '@/lib/local-notifications';
 import type { PushRegistration } from '@/lib/push-notifications';
+import { parseIsoDate } from '@/utils/date';
 
 type PillTone = 'success' | 'warning' | 'error' | 'muted' | 'primary';
 
@@ -66,12 +78,49 @@ const SELLER_EVENTS = [
   'Pesanan diterima pembeli',
 ];
 
+const DAILY_TIMES: { hour: number; minute: number }[] = [
+  { hour: 8, minute: 0 },
+  { hour: 12, minute: 0 },
+  { hour: 16, minute: 0 },
+  { hour: 20, minute: 0 },
+];
+
+const TIMER_PRESETS = [5, 30, 60];
+
+function formatTime(hour: number, minute: number): string {
+  return `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`;
+}
+
+const whenFormatter = new Intl.DateTimeFormat('id-ID', {
+  day: 'numeric',
+  month: 'short',
+  hour: '2-digit',
+  minute: '2-digit',
+});
+
 export default function NotificationsScreen(): React.JSX.Element {
   const { roles } = useAuth();
   const { registration, registering, register } = usePush();
   const [testing, setTesting] = useState(false);
   const [testResult, setTestResult] = useState<PushTestResult | null>(null);
   const [testError, setTestError] = useState<string | null>(null);
+  const [localBusy, setLocalBusy] = useState<string | null>(null);
+  const [localNotice, setLocalNotice] = useState<string | null>(null);
+  const [localError, setLocalError] = useState<string | null>(null);
+  const [scheduled, setScheduled] = useState<ScheduledLocalNotification[]>([]);
+  const [dateValue, setDateValue] = useState<string | null>(null);
+  const [timePreset, setTimePreset] = useState<{ hour: number; minute: number }>(DAILY_TIMES[0]);
+
+  const refreshScheduled = useCallback(async (): Promise<void> => {
+    setScheduled(await listLocalNotifications());
+  }, []);
+
+  // Daftar yang masih terjadwal bisa berubah saat aplikasi di latar belakang.
+  useFocusEffect(
+    useCallback(() => {
+      void refreshScheduled();
+    }, [refreshScheduled])
+  );
 
   const isSeller = roles.includes('seller');
   const status = describe(registration, registering);
@@ -103,6 +152,100 @@ export default function NotificationsScreen(): React.JSX.Element {
     } catch {
       Alert.alert('Gagal membagikan token', 'Salin token secara manual dari layar ini.');
     }
+  };
+
+  const runLocal = async (
+    key: string,
+    trigger: LocalTrigger,
+    content: LocalNotificationContent
+  ): Promise<void> => {
+    setLocalBusy(key);
+    setLocalNotice(null);
+    setLocalError(null);
+    try {
+      const result = await scheduleLocalNotification(trigger, content);
+      if (result.status === 'scheduled') {
+        setLocalNotice(`"${content.label}" siap dikirim.`);
+      } else if (result.status === 'denied') {
+        setLocalError(
+          result.canAskAgain
+            ? 'Izin notifikasi belum diberikan. Tekan sekali lagi untuk mengizinkan.'
+            : 'Izin notifikasi ditolak permanen. Aktifkan lewat pengaturan perangkat.'
+        );
+      } else {
+        setLocalError(result.reason);
+      }
+    } finally {
+      setLocalBusy(null);
+      await refreshScheduled();
+    }
+  };
+
+  const sendInstant = (): Promise<void> =>
+    runLocal('instant', { kind: 'instant' }, {
+      title: 'Halo dari Flowera',
+      body: 'Ini notifikasi lokal yang langsung muncul tanpa server.',
+      label: 'Langsung',
+    });
+
+  const sendTimer = (seconds: number): Promise<void> =>
+    runLocal(`timer-${seconds}`, { kind: 'timer', seconds }, {
+      title: 'Waktu habis',
+      body: `Pengingat ${seconds} detik sudah selesai.`,
+      label: `${seconds} detik`,
+    });
+
+  const sendDaily = (hour: number, minute: number): Promise<void> =>
+    runLocal(`daily-${hour}`, { kind: 'daily', hour, minute }, {
+      title: 'Pengingat harian',
+      body: 'Jangan lupa cek pesanan dan wishlist di Flowera.',
+      label: `Harian ${formatTime(hour, minute)}`,
+    });
+
+  const sendAtDate = async (): Promise<void> => {
+    const day = parseIsoDate(dateValue);
+    if (!day) {
+      setLocalNotice(null);
+      setLocalError('Pilih tanggal dulu sebelum menjadwalkan.');
+      return;
+    }
+    const at = new Date(
+      day.getFullYear(),
+      day.getMonth(),
+      day.getDate(),
+      timePreset.hour,
+      timePreset.minute
+    );
+    if (at.getTime() <= Date.now()) {
+      setLocalNotice(null);
+      setLocalError('Waktu sudah lewat. Pilih tanggal atau jam yang akan datang.');
+      return;
+    }
+    await runLocal('date', { kind: 'date', at }, {
+      title: 'Pengingat terjadwal',
+      body: 'Waktunya cek pesanan dan wishlist di Flowera.',
+      label: `Terjadwal ${formatTime(timePreset.hour, timePreset.minute)}`,
+    });
+  };
+
+  const cancelOne = async (item: ScheduledLocalNotification): Promise<void> => {
+    setLocalBusy(`cancel-${item.id}`);
+    setLocalNotice(null);
+    setLocalError(null);
+    await cancelLocalNotification(item.id);
+    setLocalNotice(`"${item.label}" dibatalkan.`);
+    setLocalBusy(null);
+    await refreshScheduled();
+  };
+
+  const cancelAll = async (): Promise<void> => {
+    setLocalBusy('cancel-all');
+    setLocalNotice(null);
+    setLocalError(null);
+    const count = await cancelAllLocalNotifications();
+    setLocalNotice(count > 0 ? `${count} notifikasi terjadwal dibatalkan.` : 'Tidak ada notifikasi terjadwal.');
+    setLocalBusy(null);
+    await refreshScheduled();
   };
 
   return (
@@ -181,6 +324,127 @@ export default function NotificationsScreen(): React.JSX.Element {
           ) : null}
         </Card>
 
+        <SectionTitle title="Pemberitahuan Lokal & Terjadwal" />
+        <Card style={sharedStyles.gap}>
+          {localUnsupportedReason ? (
+            <Text style={sharedStyles.muted}>{localUnsupportedReason}</Text>
+          ) : (
+            <>
+              <Text style={sharedStyles.muted}>
+                Dijadwalkan langsung oleh perangkat, jadi tetap berbunyi walau offline. Bisa dicoba
+                di Expo Go maupun development build.
+              </Text>
+
+              <Text style={sharedStyles.strong}>Langsung</Text>
+              <FilledButton
+                label="Kirim Sekarang"
+                icon="bolt"
+                loading={localBusy === 'instant'}
+                disabled={localBusy !== null && localBusy !== 'instant'}
+                onPress={() => void sendInstant()}
+              />
+
+              <Text style={[sharedStyles.strong, styles.groupGap]}>Terjadwal beberapa detik lagi</Text>
+              <View style={styles.chipRow}>
+                {TIMER_PRESETS.map((seconds) => (
+                  <Chip
+                    key={seconds}
+                    label={`${seconds} detik`}
+                    disabled={localBusy !== null}
+                    busy={localBusy === `timer-${seconds}`}
+                    onPress={() => void sendTimer(seconds)}
+                  />
+                ))}
+              </View>
+
+              <Text style={[sharedStyles.strong, styles.groupGap]}>Pengingat harian</Text>
+              <View style={styles.chipRow}>
+                {DAILY_TIMES.map(({ hour, minute }) => (
+                  <Chip
+                    key={hour}
+                    label={formatTime(hour, minute)}
+                    disabled={localBusy !== null}
+                    busy={localBusy === `daily-${hour}`}
+                    onPress={() => void sendDaily(hour, minute)}
+                  />
+                ))}
+              </View>
+
+              <Text style={[sharedStyles.strong, styles.groupGap]}>Tanggal & jam tertentu</Text>
+              <DateField
+                label="Tanggal"
+                value={dateValue}
+                placeholder="Pilih tanggal"
+                hint="Notifikasi dikirim sekali pada tanggal dan jam yang dipilih."
+                onChange={setDateValue}
+              />
+              <Text style={sharedStyles.muted}>Jam pengiriman</Text>
+              <View style={styles.chipRow}>
+                {DAILY_TIMES.map(({ hour, minute }) => {
+                  const active = timePreset.hour === hour && timePreset.minute === minute;
+                  return (
+                    <Chip
+                      key={`at-${hour}`}
+                      label={formatTime(hour, minute)}
+                      active={active}
+                      disabled={localBusy !== null}
+                      onPress={() => setTimePreset({ hour, minute })}
+                    />
+                  );
+                })}
+              </View>
+              <OutlineButton
+                label="Jadwalkan Tanggal Ini"
+                icon="event"
+                disabled={localBusy !== null}
+                onPress={() => void sendAtDate()}
+              />
+
+              {localError ? <ErrorBanner message={localError} /> : null}
+              {localNotice ? <Text style={sharedStyles.link}>{localNotice}</Text> : null}
+            </>
+          )}
+        </Card>
+
+        <SectionTitle title="Terjadwal di Perangkat" />
+        <Card style={sharedStyles.gap}>
+          {localUnsupportedReason ? (
+            <Text style={sharedStyles.muted}>{localUnsupportedReason}</Text>
+          ) : scheduled.length === 0 ? (
+            <Text style={sharedStyles.muted}>
+              Belum ada notifikasi lokal yang terjadwal. Gunakan bagian di atas untuk membuatnya.
+            </Text>
+          ) : (
+            <>
+              {scheduled.map((item) => (
+                <View key={item.id} style={sharedStyles.between}>
+                  <View style={styles.scheduledText}>
+                    <Text style={sharedStyles.strong}>{item.title}</Text>
+                    <Text style={sharedStyles.muted}>{item.body}</Text>
+                    <Text style={sharedStyles.muted}>
+                      {item.label}
+                      {item.nextAt ? ` • ${whenFormatter.format(item.nextAt)}` : ''}
+                    </Text>
+                  </View>
+                  <OutlineButton
+                    label="Batal"
+                    tone="danger"
+                    disabled={localBusy !== null}
+                    onPress={() => void cancelOne(item)}
+                  />
+                </View>
+              ))}
+              <OutlineButton
+                label="Batalkan Semua"
+                icon="delete-sweep"
+                tone="danger"
+                disabled={localBusy !== null}
+                onPress={() => void cancelAll()}
+              />
+            </>
+          )}
+        </Card>
+
         <SectionTitle title="Kapan Notifikasi Dikirim" />
         <Card style={sharedStyles.gap}>
           <Text style={sharedStyles.strong}>Sebagai pembeli</Text>
@@ -213,6 +477,38 @@ function EventRow({ label }: { label: string }): React.JSX.Element {
   );
 }
 
+function Chip({
+  label,
+  active = false,
+  disabled = false,
+  busy = false,
+  onPress,
+}: {
+  label: string;
+  active?: boolean;
+  disabled?: boolean;
+  busy?: boolean;
+  onPress: () => void;
+}): React.JSX.Element {
+  return (
+    <TouchableOpacity
+      style={[
+        styles.chip,
+        active ? styles.chipActive : null,
+        disabled || busy ? styles.chipDisabled : null,
+      ]}
+      activeOpacity={0.8}
+      disabled={disabled || busy}
+      onPress={onPress}>
+      {busy ? (
+        <ActivityIndicator size="small" color={active ? Colors.onPrimary : Colors.primary} />
+      ) : (
+        <Text style={[styles.chipLabel, active ? styles.chipLabelActive : null]}>{label}</Text>
+      )}
+    </TouchableOpacity>
+  );
+}
+
 function shortToken(token: string): string {
   const inner = /\[(.+)\]/.exec(token)?.[1] ?? token;
   return inner.length > 10 ? `…${inner.slice(-8)}` : inner;
@@ -232,4 +528,22 @@ const styles = StyleSheet.create({
   result: { gap: 4 },
   eventRow: { gap: 8 },
   groupGap: { marginTop: 6 },
+  chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  chip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    minWidth: 84,
+    borderWidth: 1,
+    borderColor: Colors.outlineVariant,
+    borderRadius: Radius.full,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    backgroundColor: Colors.surfaceContainerLow,
+  },
+  chipActive: { backgroundColor: Colors.primary, borderColor: Colors.primary },
+  chipDisabled: { opacity: 0.5 },
+  chipLabel: { fontFamily: Fonts.bodySemiBold, fontSize: 12, color: Colors.primary },
+  chipLabelActive: { color: Colors.onPrimary },
+  scheduledText: { flex: 1, gap: 2, paddingRight: 12 },
 });

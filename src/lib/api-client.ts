@@ -9,6 +9,9 @@ import {
   writeStoredTokens,
 } from '@/lib/token-store';
 
+const MISSING_FILE_MESSAGE =
+  'Foto tidak ditemukan lagi di perangkat. Silakan pilih ulang fotonya, lalu kirim lagi.';
+
 export class ApiError extends Error {
   readonly status: number;
   readonly payload: unknown;
@@ -179,6 +182,10 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
     }
   } catch (error) {
     if (error instanceof ApiError) throw error;
+    // File hilang di antara pengecekan dan pengiriman: bukan masalah koneksi.
+    if (options.formData && /FileNotFound|ENOENT/i.test(String(error))) {
+      throw new ApiError(MISSING_FILE_MESSAGE, 0);
+    }
     if (__DEV__) {
       console.error(
         `[API] ${options.method ?? 'GET'} ${path} failed before receiving a response`,
@@ -246,6 +253,9 @@ export async function appendFile(
 ): Promise<void> {
   if (Platform.OS !== 'web') {
     const file = new ExpoFile(asset.uri);
+    // Foto dari cache picker bisa sudah dibersihkan sistem; tanpa cek ini
+    // fetch gagal dengan ENOENT dan pengguna melihat pesan "koneksi internet".
+    if (!file.exists) throw new ApiError(MISSING_FILE_MESSAGE, 0);
     form.append(field, file, asset.name ?? file.name);
     return;
   }

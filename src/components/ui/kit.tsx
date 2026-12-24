@@ -17,6 +17,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { DatePickerSheet } from '@/components/ui/date-picker';
+import { keepPickedFile } from '@/lib/picked-files';
 import {
   Colors,
   Fonts,
@@ -398,7 +399,9 @@ export function ImagePickerField({
       quality: 0.8,
       allowsMultipleSelection: false,
     });
-    if (!result.canceled && result.assets[0]) onChange(result.assets[0].uri);
+    // Foto baru diunggah saat form dikirim; salin dulu dari cache picker agar
+    // tidak hilang bila aplikasi di-reload sebelum itu.
+    if (!result.canceled && result.assets[0]) onChange(keepPickedFile(result.assets[0].uri));
   };
 
   return (

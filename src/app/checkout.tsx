@@ -29,6 +29,7 @@ import {
   getCheckoutDraft,
 } from '@/data/checkout-draft';
 import { placeOrder, previewCheckout } from '@/data/orders';
+import { QrisCode } from '@/components/qris-code';
 import { useAsyncData } from '@/hooks/use-async-data';
 import type {
   Address,
@@ -159,7 +160,7 @@ export default function CheckoutScreen(): React.JSX.Element {
             <Text style={sharedStyles.muted}>
               Selesaikan pembayaran QRIS sebelum kedaluwarsa agar pesanan diproses.
             </Text>
-            {qr ? <Image source={{ uri: qr }} style={styles.qr} contentFit="contain" /> : null}
+            {qr ? <QrisCode url={qr} orderNumber={result.order_number} size={230} /> : null}
             <Pill label={result.payment.status} tone="warning" />
             <Text style={styles.total}>{formatRupiah(result.summary.total)}</Text>
             <FilledButton
@@ -456,7 +457,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   successTitle: { fontFamily: Fonts.headlineMedium, fontSize: 20, color: Colors.onSurface },
-  qr: { width: 230, height: 230 },
   total: { fontFamily: Fonts.headlineMedium, fontSize: 22, color: Colors.primary },
   summaryValue: { fontFamily: Fonts.bodyMedium, fontSize: 12, color: Colors.onSurface },
   summaryStrong: { fontFamily: Fonts.bodyBold, fontSize: 14, color: Colors.primary },

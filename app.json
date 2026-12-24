@@ -75,7 +75,17 @@
         }
       ],
       "expo-image",
-      "expo-status-bar"
+      "expo-status-bar",
+      [
+        "expo-media-library",
+        {
+          "photosPermission": "Flowera memakai galeri untuk menyimpan kode QR pembayaran.",
+          "savePhotosPermission": "Flowera menyimpan kode QR pembayaran ke galeri kamu.",
+          "granularPermissions": [
+            "photo"
+          ]
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,

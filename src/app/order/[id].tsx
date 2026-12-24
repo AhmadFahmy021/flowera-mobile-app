@@ -32,6 +32,7 @@ import {
   statusStepIndex,
   statusTone,
 } from '@/data/order-utils';
+import { QrisCode } from '@/components/qris-code';
 import { useAsyncData } from '@/hooks/use-async-data';
 import { useOrderPush } from '@/hooks/use-order-push';
 import type { PaymentStatus } from '@/types/models';
@@ -239,7 +240,7 @@ export default function OrderDetailScreen(): React.JSX.Element {
               <Card style={styles.paymentCard}>
                 <SectionTitle title="Pembayaran QRIS" />
                 {qrUrl ? (
-                  <Image source={{ uri: qrUrl }} style={styles.qr} contentFit="contain" />
+                  <QrisCode url={qrUrl} orderNumber={order.orderNumber} />
                 ) : (
                   <Text style={sharedStyles.muted}>
                     Kode QR sedang disiapkan. Tarik ke bawah atau buka kembali halaman ini.
@@ -441,7 +442,6 @@ const styles = StyleSheet.create({
   },
   timelineTextCurrent: { fontFamily: Fonts.bodySemiBold, color: Colors.onSurface },
   paymentCard: { gap: 12, alignItems: 'center' },
-  qr: { width: 220, height: 220, borderRadius: Radius.md },
   countdown: { fontFamily: Fonts.bodySemiBold, fontSize: 11, color: Colors.primary },
   itemCard: { gap: 12 },
   itemRow: { flexDirection: 'row', gap: 12 },

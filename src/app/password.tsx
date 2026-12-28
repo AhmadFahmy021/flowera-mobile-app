@@ -46,7 +46,7 @@ export default function PasswordScreen(): React.JSX.Element {
     <View style={styles.screen}>
       <ScreenHeader
         title="Ubah Password"
-        subtitle="Gunakan kombinasi yang mudah kamu ingat"
+        subtitle="Pilih yang mudah kamu ingat"
         onBack={() => router.back()}
       />
       <PageScroll>
@@ -63,7 +63,7 @@ export default function PasswordScreen(): React.JSX.Element {
             label="Password baru"
             value={newPassword}
             onChangeText={setNewPassword}
-            placeholder="Minimal 6 karakter"
+            placeholder="Minimal 8 karakter"
             icon="lock"
             secureTextEntry
           />

@@ -92,7 +92,7 @@ export default function AdminCategoriesScreen(): React.JSX.Element {
             label={editingId ? 'Ubah nama kategori' : 'Kategori baru'}
             value={title}
             onChangeText={setTitle}
-            placeholder="Contoh: Bouquet Bunga"
+            placeholder="Contoh: Buket Bunga"
           />
           <View style={styles.formActions}>
             {editingId ? <OutlineButton label="Batal" onPress={reset} /> : null}

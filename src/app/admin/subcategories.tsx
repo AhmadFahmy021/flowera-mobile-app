@@ -102,7 +102,7 @@ export default function AdminSubCategoriesScreen(): React.JSX.Element {
             label={editingId ? 'Ubah nama sub-kategori' : 'Sub-kategori baru'}
             value={title}
             onChangeText={setTitle}
-            placeholder="Contoh: Bouquet Mawar"
+            placeholder="Contoh: Buket Mawar"
           />
           <Text style={sharedStyles.strong}>Kategori induk</Text>
           <View style={styles.chips}>

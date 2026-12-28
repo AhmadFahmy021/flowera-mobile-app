@@ -316,7 +316,7 @@ export default function ProductDetailScreen(): React.JSX.Element {
                 {product.isLifeFlower ? (
                   <View style={styles.lifeBadge}>
                     <MaterialIcons name="eco" size={11} color={Colors.tertiary} />
-                    <Text style={styles.lifeBadgeText}>Life Flower</Text>
+                    <Text style={styles.lifeBadgeText}>Bunga Segar</Text>
                   </View>
                 ) : null}
               </View>
@@ -350,7 +350,7 @@ export default function ProductDetailScreen(): React.JSX.Element {
                 <MaterialIcons name="star" size={13} color={Colors.star} />
                 <Text style={styles.storeRatingValue}>{product.storeRating.toFixed(1)}</Text>
                 <Text style={styles.storeRatingText}>
-                  penilaian toko dari {product.storeReviewers} pembeli
+                  penilaian toko
                 </Text>
               </View>
               <Text style={styles.heroName}>{product.name}</Text>
@@ -413,7 +413,9 @@ export default function ProductDetailScreen(): React.JSX.Element {
                 ) : null}
               </View>
               <View style={styles.priceMeta}>
-                <Text style={styles.soldText}>{product.sold} Terjual</Text>
+                {product.sold > 0 ? (
+                  <Text style={styles.soldText}>{product.sold} Terjual</Text>
+                ) : null}
                 <TouchableOpacity
                   style={styles.favoriteButton}
                   onPress={() => setIsSaved((saved) => !saved)}
@@ -450,21 +452,16 @@ export default function ProductDetailScreen(): React.JSX.Element {
               <TouchableOpacity
                 style={styles.infoRow}
                 onPress={() =>
-                  Alert.alert('Pengiriman', `Estimasi tiba ${deliveryEta}. Gratis ongkir se-Indonesia.`)
+                  Alert.alert(
+                    'Pengiriman',
+                    `Estimasi tiba ${deliveryEta}. Ongkir dihitung dari alamat dan kurir yang kamu pilih saat checkout.`
+                  )
                 }
                 activeOpacity={0.8}>
                 <MaterialIcons name="local-shipping" size={20} color={Colors.secondary} />
                 <View style={styles.infoBody}>
-                  <Text style={styles.infoTitle}>{deliveryEta}</Text>
-                  <View style={styles.infoInline}>
-                    <Text style={styles.infoStrong}>Gratis Ongkir</Text>
-                    <View style={styles.vipBadge}>
-                      <Text style={styles.vipBadgeText}>VIP</Text>
-                    </View>
-                  </View>
-                  <Text style={styles.infoHint}>
-                    Dapatkan voucher s/d Rp10.000 jika pesanan terlambat.
-                  </Text>
+                  <Text style={styles.infoTitle}>Estimasi tiba {deliveryEta}</Text>
+                  <Text style={styles.infoHint}>Ongkir dan kurir dipilih saat checkout.</Text>
                 </View>
                 <MaterialIcons name="chevron-right" size={18} color={Colors.onSurfaceVariant} />
               </TouchableOpacity>
@@ -590,20 +587,26 @@ export default function ProductDetailScreen(): React.JSX.Element {
                 ) : null}
               </View>
 
-              <View style={styles.reviewSearch}>
-                <MaterialIcons name="search" size={16} color={Colors.onSurfaceVariant} />
-                <TextInput
-                  style={styles.reviewSearchInput}
-                  value={reviewQuery}
-                  onChangeText={setReviewQuery}
-                  placeholder="Cari ulasan"
-                  placeholderTextColor={Colors.outline}
-                  returnKeyType="search"
-                />
-              </View>
+              {product.reviews.length > 0 ? (
+                <View style={styles.reviewSearch}>
+                  <MaterialIcons name="search" size={16} color={Colors.onSurfaceVariant} />
+                  <TextInput
+                    style={styles.reviewSearchInput}
+                    value={reviewQuery}
+                    onChangeText={setReviewQuery}
+                    placeholder="Cari ulasan"
+                    placeholderTextColor={Colors.outline}
+                    returnKeyType="search"
+                  />
+                </View>
+              ) : null}
 
               {visibleReviews.length === 0 ? (
-                <Text style={styles.reviewEmpty}>Belum ada ulasan yang cocok.</Text>
+                <Text style={styles.reviewEmpty}>
+                  {product.reviews.length === 0
+                    ? 'Belum ada ulasan untuk produk ini.'
+                    : 'Tidak ada ulasan yang cocok.'}
+                </Text>
               ) : (
                 visibleReviews.map((review) => (
                   <View key={review.id} style={styles.reviewCard}>
@@ -989,11 +992,6 @@ const styles = StyleSheet.create({
     fontSize: 13,
     color: Colors.onSurface,
   },
-  infoInline: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
   infoHint: {
     fontFamily: Fonts.body,
     fontSize: 11,
@@ -1003,17 +1001,6 @@ const styles = StyleSheet.create({
   infoDivider: {
     height: 1,
     backgroundColor: Colors.surfaceContainerHigh,
-  },
-  vipBadge: {
-    paddingHorizontal: 5,
-    paddingVertical: 1,
-    borderRadius: 3,
-    backgroundColor: Colors.error,
-  },
-  vipBadgeText: {
-    fontFamily: Fonts.bodyBold,
-    fontSize: 9,
-    color: Colors.onPrimary,
   },
 
   addonRow: {

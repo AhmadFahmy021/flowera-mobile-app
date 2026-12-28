@@ -1,10 +1,12 @@
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { Image } from 'expo-image';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { Alert, StyleSheet, Text, View } from 'react-native';
 
 import { BookingCard } from '@/components/booking-info';
+import { PhotoPreview } from '@/components/photo-preview';
+import { ProofReviewForm } from '@/components/proof-review-form';
 import {
   Card,
   Divider,
@@ -21,17 +23,14 @@ import {
 import { resolveAssetUrl } from '@/constants/api';
 import { Colors, Fonts, Radius } from '@/constants/theme';
 import {
-  confirmOrderImage,
   getOrder,
   getPaymentStatus,
   updateOrderItemStatus,
 } from '@/data/orders';
 import {
   deriveServiceFee,
+  getOrderProgress,
   getOrderStatusLabel,
-  STATUS_STEPS,
-  statusStepIndex,
-  statusTone,
 } from '@/data/order-utils';
 import { QrisCode } from '@/components/qris-code';
 import { useAsyncData } from '@/hooks/use-async-data';
@@ -105,48 +104,7 @@ export default function OrderDetailScreen(): React.JSX.Element {
     };
   }, [order, reload]);
 
-  const steps = useMemo(() => {
-    if (!order) return [];
-    const current = statusStepIndex(order.status);
-    return STATUS_STEPS.map((status, index) => ({
-      status,
-      done: current >= 0 && index <= current,
-      current: index === current,
-    }));
-  }, [order]);
-
-  const handleImageDecision = (imageId: number, decision: 'CONFIRMED' | 'REJECTED'): void => {
-    Alert.alert(
-      decision === 'CONFIRMED' ? 'Konfirmasi hasil pesanan' : 'Minta revisi',
-      decision === 'CONFIRMED'
-        ? 'Pastikan hasil pesanan sudah sesuai sebelum dikirim.'
-        : 'Penjual akan mengerjakan ulang pesanan kamu.',
-      [
-        { text: 'Batal', style: 'cancel' },
-        {
-          text: decision === 'CONFIRMED' ? 'Ya, sesuai' : 'Minta revisi',
-          style: decision === 'REJECTED' ? 'destructive' : 'default',
-          onPress: () => {
-            void (async () => {
-              setBusy(true);
-              try {
-                await confirmOrderImage(
-                  imageId,
-                  decision,
-                  decision === 'REJECTED' ? 'Mohon diperbaiki sesuai pesanan' : undefined
-                );
-                await reload();
-              } catch (caught) {
-                Alert.alert('Gagal', caught instanceof Error ? caught.message : 'Coba lagi.');
-              } finally {
-                setBusy(false);
-              }
-            })();
-          },
-        },
-      ]
-    );
-  };
+  const steps = order ? getOrderProgress(order.status) : [];
 
   /** Endpoint menerima ID item, tetapi backend menyelesaikan seluruh pesanan. */
   const handleReceived = (orderItemId: number): void => {
@@ -164,9 +122,10 @@ export default function OrderDetailScreen(): React.JSX.Element {
   };
 
   // Foto hasil menempel ke pesanan (bukan item); yang terbaru tampil dulu.
-  const proofs = (order?.order_image_confirmed ?? [])
-    .filter((proof) => proof.status !== 'REJECTED')
-    .sort((a, b) => b.id - a.id);
+  const allProofs = [...(order?.order_image_confirmed ?? [])].sort((a, b) => b.id - a.id);
+  const proofs = allProofs.filter((proof) => proof.status !== 'REJECTED');
+  // Foto yang ditolak tetap ditampilkan bersama catatan revisi dari pembeli.
+  const revisions = allProofs.filter((proof) => proof.status === 'REJECTED');
   // Foto sudah PENDING sejak diunggah, tetapi persetujuan baru diminta seller
   // saat status pesanan menjadi CONFIRM_USER.
   const pendingProofId =
@@ -195,18 +154,15 @@ export default function OrderDetailScreen(): React.JSX.Element {
         {order ? (
           <>
             <Card style={styles.statusCard}>
-              <View style={sharedStyles.between}>
-                <View>
-                  <Text style={styles.statusLabel}>Status pesanan</Text>
-                  <Text style={styles.statusValue}>{getOrderStatusLabel(order.status)}</Text>
-                </View>
-                <Pill label={order.status} tone={statusTone(order.status)} />
+              <View>
+                <Text style={styles.statusLabel}>Status pesanan</Text>
+                <Text style={styles.statusValue}>{getOrderStatusLabel(order.status)}</Text>
               </View>
 
-              {steps.length > 0 && statusStepIndex(order.status) >= 0 ? (
+              {steps.length > 0 ? (
                 <View style={styles.timeline}>
                   {steps.map((step, index) => (
-                    <View key={step.status} style={styles.timelineItem}>
+                    <View key={step.label} style={styles.timelineItem}>
                       <View style={styles.timelineTrack}>
                         <View
                           style={[
@@ -219,7 +175,7 @@ export default function OrderDetailScreen(): React.JSX.Element {
                           <View
                             style={[
                               styles.timelineLine,
-                              step.done ? styles.timelineLineDone : null,
+                              steps[index + 1].done ? styles.timelineLineDone : null,
                             ]}
                           />
                         ) : null}
@@ -229,7 +185,7 @@ export default function OrderDetailScreen(): React.JSX.Element {
                           styles.timelineText,
                           step.current ? styles.timelineTextCurrent : null,
                         ]}>
-                        {getOrderStatusLabel(step.status)}
+                        {step.label}
                       </Text>
                     </View>
                   ))}
@@ -310,31 +266,42 @@ export default function OrderDetailScreen(): React.JSX.Element {
                   return (
                     <Card key={proof.id} style={styles.proof}>
                       {proofUrl ? (
-                        <Image
-                          source={{ uri: proofUrl }}
-                          style={styles.proofImage}
-                          contentFit="cover"
-                        />
+                        <PhotoPreview uri={proofUrl} label="Foto hasil pesanan" />
                       ) : null}
                       {proof.note ? <Text style={sharedStyles.muted}>{proof.note}</Text> : null}
                       <Pill
                         label={proof.status === 'CONFIRMED' ? 'Disetujui' : 'Menunggu konfirmasi'}
                         tone={proof.status === 'CONFIRMED' ? 'success' : 'warning'}
                       />
+                      {proof.reply_note ? (
+                        <Text style={sharedStyles.body}>Catatanmu: {proof.reply_note}</Text>
+                      ) : null}
                       {proof.id === pendingProofId ? (
-                        <View style={styles.actionRow}>
-                          <OutlineButton
-                            label="Minta Revisi"
-                            tone="danger"
-                            disabled={busy}
-                            onPress={() => handleImageDecision(proof.id, 'REJECTED')}
-                          />
-                          <OutlineButton
-                            label="Sesuai"
-                            disabled={busy}
-                            onPress={() => handleImageDecision(proof.id, 'CONFIRMED')}
-                          />
-                        </View>
+                        <ProofReviewForm imageId={proof.id} onDone={reload} />
+                      ) : null}
+                    </Card>
+                  );
+                })}
+              </>
+            ) : null}
+
+            {revisions.length > 0 ? (
+              <>
+                <SectionTitle title="Permintaan Revisi" />
+                {revisions.map((revision, index) => {
+                  const photoUrl = resolveAssetUrl(revision.image_url);
+                  return (
+                    <Card key={revision.id} style={styles.proof}>
+                      {revisions.length > 1 ? (
+                        <Text style={sharedStyles.muted}>Revisi ke-{revisions.length - index}</Text>
+                      ) : null}
+                      <Text style={sharedStyles.strong}>Yang kamu minta</Text>
+                      <Text style={sharedStyles.body}>{revision.reply_note || 'Tanpa catatan.'}</Text>
+                      {photoUrl ? (
+                        <>
+                          <Text style={sharedStyles.muted}>Foto sebelum direvisi</Text>
+                          <PhotoPreview uri={photoUrl} label="Foto sebelum direvisi" />
+                        </>
                       ) : null}
                     </Card>
                   );
@@ -416,7 +383,7 @@ const styles = StyleSheet.create({
   statusValue: { fontFamily: Fonts.headlineMedium, fontSize: 19, color: Colors.onSurface },
   timeline: { flexDirection: 'row', marginTop: 4 },
   timelineItem: { flex: 1, alignItems: 'center', gap: 6 },
-  timelineTrack: { width: '100%', alignItems: 'center' },
+  timelineTrack: { width: '100%', height: 16, alignItems: 'center', justifyContent: 'center' },
   timelineDot: {
     width: 10,
     height: 10,
@@ -430,7 +397,7 @@ const styles = StyleSheet.create({
   timelineDotCurrent: { width: 14, height: 14, borderRadius: 7, borderWidth: 3 },
   timelineLine: {
     position: 'absolute',
-    top: 4,
+    top: 7,
     left: '50%',
     width: '100%',
     height: 2,
@@ -439,7 +406,7 @@ const styles = StyleSheet.create({
   timelineLineDone: { backgroundColor: Colors.secondary },
   timelineText: {
     fontFamily: Fonts.body,
-    fontSize: 8,
+    fontSize: 11,
     textAlign: 'center',
     color: Colors.onSurfaceVariant,
   },
@@ -455,8 +422,6 @@ const styles = StyleSheet.create({
   itemSubtotal: { fontFamily: Fonts.bodySemiBold, fontSize: 12, color: Colors.primary },
   shippingRow: { flexDirection: 'row', gap: 6, alignItems: 'center' },
   proof: { gap: 8 },
-  proofImage: { width: '100%', height: 180, borderRadius: Radius.md },
-  actionRow: { flexDirection: 'row', gap: 8 },
   note: { fontFamily: Fonts.body, fontSize: 12, color: Colors.primary },
   summaryValue: { fontFamily: Fonts.bodyMedium, fontSize: 12, color: Colors.onSurface },
   summaryStrong: { fontFamily: Fonts.bodyBold, fontSize: 14, color: Colors.primary },

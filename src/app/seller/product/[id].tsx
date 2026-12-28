@@ -270,7 +270,7 @@ export default function SellerProductFormScreen(): React.JSX.Element {
             label="Nama produk"
             value={form.name}
             onChangeText={(name) => setDraft((current) => ({ ...current, name }))}
-            placeholder="Contoh: Bouquet Peony Pink"
+            placeholder="Contoh: Buket Peony Pink"
           />
           <Field
             label="Deskripsi"
@@ -348,7 +348,7 @@ export default function SellerProductFormScreen(): React.JSX.Element {
             onChange={(uri) => setPendingImages((current) => [...current, uri])}
           />
           <Text style={sharedStyles.muted}>
-            Tap gambar yang sudah tersimpan untuk menjadikannya gambar utama.
+            Ketuk gambar yang sudah tersimpan untuk menjadikannya gambar utama.
           </Text>
         </Card>
 
@@ -382,9 +382,12 @@ export default function SellerProductFormScreen(): React.JSX.Element {
                   </TouchableOpacity>
                 </View>
               ))}
+              {variants.length === 0 && !variantOpen ? (
+                <Text style={sharedStyles.muted}>Belum ada varian. Ketuk “+ Tambah” untuk menambahkannya.</Text>
+              ) : null}
               {variantOpen ? (
                 <>
-                  <Divider />
+                  {variants.length > 0 ? <Divider /> : null}
                   <Field label="Judul varian" value={variantTitle} onChangeText={setVariantTitle} placeholder="Contoh: Ukuran L" />
                   <Field label="Sub judul" value={variantSubTitle} onChangeText={setVariantSubTitle} placeholder="Opsional" />
                   <Field label="Harga varian" value={variantPrice} onChangeText={setVariantPrice} placeholder="175000" keyboardType="number-pad" />
@@ -417,9 +420,12 @@ export default function SellerProductFormScreen(): React.JSX.Element {
                   </TouchableOpacity>
                 </View>
               ))}
+              {addons.length === 0 && !addonOpen ? (
+                <Text style={sharedStyles.muted}>Belum ada add-on. Ketuk “+ Tambah” untuk menambahkannya.</Text>
+              ) : null}
               {addonOpen ? (
                 <>
-                  <Divider />
+                  {addons.length > 0 ? <Divider /> : null}
                   <Field label="Judul add-on" value={addonTitle} onChangeText={setAddonTitle} placeholder="Contoh: Kartu Ucapan" />
                   <Field label="Harga add-on" value={addonPrice} onChangeText={setAddonPrice} placeholder="15000" keyboardType="number-pad" />
                   <ImagePickerField label="Foto add-on" uri={addonImage} onChange={setAddonImage} />

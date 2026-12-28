@@ -3,6 +3,7 @@ import { isBookingScheduled, todayInJakarta } from '@/utils/booking';
 
 /** Status yang menunggu tindakan seller, sesuai transisi di backend. */
 const ACTION_STATUSES = ['PAID', 'CONFIRM_SELLER', 'PROSES_PENGERJAAN', 'CONFIRM_RECEIVED'];
+const IN_PROGRESS_STATUSES = ['CONFIRM_SELLER', 'PROSES_PENGERJAAN', 'CONFIRM_USER'];
 const DONE_STATUSES = ['DITERIMA', 'DELIVERED'];
 const ENDED_STATUSES = ['EXPIRED', 'CANCELLED', 'FAILED'];
 const PAID_STATUSES = [
@@ -39,6 +40,35 @@ export function listBookings(orders: SellerOrderRecord[]): SellerOrderRecord[] {
     );
 }
 
+/** Tab di Pesanan Masuk. `statuses` kosong = tidak disaring menurut status. */
+export const SELLER_FILTERS = [
+  { key: 'all', label: 'Semua', statuses: [] },
+  { key: 'new', label: 'Baru', statuses: ['PAID'] },
+  { key: 'process', label: 'Diproses', statuses: IN_PROGRESS_STATUSES },
+  { key: 'ready', label: 'Siap Dikirim', statuses: ['CONFIRM_RECEIVED'] },
+  { key: 'shipped', label: 'Dikirim', statuses: ['DELIVERY', 'SHIPPED'] },
+  { key: 'done', label: 'Selesai', statuses: DONE_STATUSES },
+  { key: 'booking', label: 'Booking', statuses: [] },
+  { key: 'unpaid', label: 'Belum Bayar', statuses: ['UNPAID'] },
+  { key: 'ended', label: 'Batal', statuses: ENDED_STATUSES },
+] as const satisfies readonly { key: string; label: string; statuses: readonly string[] }[];
+
+export type SellerFilterKey = (typeof SELLER_FILTERS)[number]['key'];
+
+/** Pesanan terbaru di atas, kecuali booking yang diurutkan dari tanggal terdekat. */
+export function filterSellerOrders(
+  orders: SellerOrderRecord[],
+  key: SellerFilterKey
+): SellerOrderRecord[] {
+  if (key === 'booking') return listBookings(orders);
+
+  const statuses: readonly string[] =
+    SELLER_FILTERS.find((filter) => filter.key === key)?.statuses ?? [];
+  return orders
+    .filter((order) => key === 'all' || statuses.includes(order.status))
+    .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+}
+
 export function computeSellerStats(orders: SellerOrderRecord[], now = new Date()): SellerStats {
   const count = (...statuses: string[]): number =>
     orders.filter((order) => statuses.includes(order.status)).length;
@@ -61,7 +91,7 @@ export function computeSellerStats(orders: SellerOrderRecord[], now = new Date()
     paidThisMonth: sum(thisMonth),
     paidCountThisMonth: thisMonth.length,
     newOrders: count('PAID'),
-    inProgress: count('CONFIRM_SELLER', 'PROSES_PENGERJAAN', 'CONFIRM_USER'),
+    inProgress: count(...IN_PROGRESS_STATUSES),
     readyToShip: count('CONFIRM_RECEIVED'),
     completed: count(...DONE_STATUSES),
     needsAction: orders

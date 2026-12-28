@@ -11,14 +11,15 @@ export const ORDER_STATUS_LABEL: Record<string, string> = {
   CONFIRM_RECEIVED: 'Dikonfirmasi Pembeli',
   DELIVERY: 'Sedang Dikirim',
   DITERIMA: 'Diterima',
-  SHIPPED: 'Dikirim',
-  DELIVERED: 'Terkirim',
   EXPIRED: 'Kedaluwarsa',
   CANCELLED: 'Dibatalkan',
   FAILED: 'Gagal',
 };
 
 export const ALL_ORDER_STATUSES = Object.keys(ORDER_STATUS_LABEL);
+
+/** Nama lama yang sudah tidak dipakai backend, artinya sama dengan status sekarang. */
+const LEGACY_STATUS: Record<string, string> = { SHIPPED: 'DELIVERY', DELIVERED: 'DITERIMA' };
 
 export const BUYER_FILTERS = [
   { key: 'all', label: 'Semua' },
@@ -31,7 +32,7 @@ export const BUYER_FILTERS = [
 export type BuyerFilterKey = (typeof BUYER_FILTERS)[number]['key'];
 
 export function getOrderStatusLabel(status: string): string {
-  return ORDER_STATUS_LABEL[status] ?? status;
+  return ORDER_STATUS_LABEL[LEGACY_STATUS[status] ?? status] ?? status;
 }
 
 export function getBuyerFilterKey(status: string): BuyerFilterKey {
@@ -51,20 +52,29 @@ export function statusTone(status: string): 'warning' | 'success' | 'muted' | 'e
   return 'muted';
 }
 
-export const STATUS_STEPS = [
-  'UNPAID',
-  'PAID',
-  'CONFIRM_SELLER',
-  'PROSES_PENGERJAAN',
-  'CONFIRM_USER',
-  'CONFIRM_RECEIVED',
-  'DELIVERY',
-  'DITERIMA',
+/** Tahap yang penting bagi pembeli; status rinci tetap tampil sebagai judul. */
+const PROGRESS_STEPS = [
+  { label: 'Dibayar', statuses: ['PAID', 'CONFIRM_SELLER'] },
+  { label: 'Dirangkai', statuses: ['PROSES_PENGERJAAN', 'CONFIRM_USER', 'CONFIRM_RECEIVED'] },
+  { label: 'Dikirim', statuses: ['DELIVERY', 'SHIPPED'] },
+  { label: 'Diterima', statuses: ['DITERIMA', 'DELIVERED'] },
 ];
 
-export function statusStepIndex(status: string): number {
-  const index = STATUS_STEPS.indexOf(status);
-  return index < 0 ? -1 : index;
+export interface ProgressStep {
+  label: string;
+  done: boolean;
+  current: boolean;
+}
+
+/** Kosong untuk pesanan yang batal, gagal, atau kedaluwarsa. */
+export function getOrderProgress(status: string): ProgressStep[] {
+  const current = PROGRESS_STEPS.findIndex((step) => step.statuses.includes(status));
+  if (current < 0 && status !== 'UNPAID') return [];
+  return PROGRESS_STEPS.map(({ label }, index) => ({
+    label,
+    done: index <= current,
+    current: index === current,
+  }));
 }
 
 export function deriveServiceFee(order: OrderRecord): number {

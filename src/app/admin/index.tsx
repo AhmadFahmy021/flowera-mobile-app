@@ -8,8 +8,8 @@ import { Colors, Fonts, Radius } from '@/constants/theme';
 import { useAuth } from '@/contexts/auth-context';
 
 const MENU = [
-  { icon: 'people', title: 'Pengguna', description: 'Akun customer dan admin', route: '/admin/users' },
-  { icon: 'storefront', title: 'Penjual', description: 'Akun seller dan toko', route: '/admin/sellers' },
+  { icon: 'people', title: 'Pengguna', description: 'Akun pelanggan dan admin', route: '/admin/users' },
+  { icon: 'storefront', title: 'Penjual', description: 'Akun penjual dan toko', route: '/admin/sellers' },
   { icon: 'category', title: 'Kategori Produk', description: 'Kategori utama katalog', route: '/admin/categories' },
   { icon: 'account-tree', title: 'Sub-kategori', description: 'Jenis produk di tiap kategori', route: '/admin/subcategories' },
   { icon: 'receipt-long', title: 'Semua Pesanan', description: 'Pantau dan ubah status pesanan', route: '/admin/orders' },

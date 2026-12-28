@@ -5,6 +5,7 @@ import React, { useCallback, useState } from 'react';
 import { Alert, StyleSheet, Text, View } from 'react-native';
 
 import { BookingCard } from '@/components/booking-info';
+import { PhotoPreview } from '@/components/photo-preview';
 import {
   Card,
   ErrorBanner,
@@ -20,7 +21,7 @@ import {
 } from '@/components/ui/kit';
 import { resolveAssetUrl } from '@/constants/api';
 import { Colors, Fonts, Radius } from '@/constants/theme';
-import { getOrderStatusLabel, statusTone } from '@/data/order-utils';
+import { deriveServiceFee, getOrderStatusLabel, statusTone } from '@/data/order-utils';
 import {
   getSellerOrder,
   updateSellerOrderStatus,
@@ -36,6 +37,12 @@ const NEXT_STATUS: Record<string, { next: string; label: string; icon: keyof typ
   PAID: { next: 'CONFIRM_SELLER', label: 'Konfirmasi Pesanan', icon: 'check-circle-outline' },
   CONFIRM_SELLER: { next: 'PROSES_PENGERJAAN', label: 'Mulai Kerjakan', icon: 'construction' },
   CONFIRM_RECEIVED: { next: 'DELIVERY', label: 'Kirim Pesanan', icon: 'local-shipping' },
+};
+
+const PROOF_STATUS: Record<string, { label: string; tone: 'success' | 'error' | 'warning' }> = {
+  PENDING: { label: 'Menunggu tanggapan pembeli', tone: 'warning' },
+  CONFIRMED: { label: 'Disetujui pembeli', tone: 'success' },
+  REJECTED: { label: 'Pembeli minta revisi', tone: 'error' },
 };
 
 export default function SellerOrderDetailScreen(): React.JSX.Element {
@@ -91,6 +98,9 @@ export default function SellerOrderDetailScreen(): React.JSX.Element {
     }
   };
 
+  const canUpload = order?.status === 'PROSES_PENGERJAAN';
+  const proofs = [...(order?.order_image_confirmed ?? [])].sort((a, b) => b.id - a.id);
+  const revision = proofs[0]?.status === 'REJECTED' ? proofs[0] : undefined;
   const nextAction = order ? NEXT_STATUS[order.status] : undefined;
   // Booking boleh langsung dikonfirmasi, tetapi baru dirangkai di jadwalnya.
   const waitingForSchedule =
@@ -169,49 +179,19 @@ export default function SellerOrderDetailScreen(): React.JSX.Element {
               );
             })}
 
-            {(order.order_image_confirmed ?? []).length > 0 ? (
-              <>
-                <SectionTitle title="Bukti Pesanan" />
-                <Card style={sharedStyles.gap}>
-                  {(order.order_image_confirmed ?? []).map((proof) => {
-                    const url = resolveAssetUrl(proof.image_url);
-                    return (
-                      <View key={proof.id} style={sharedStyles.gap}>
-                        {url ? (
-                          <Image source={{ uri: url }} style={styles.proof} contentFit="cover" />
-                        ) : null}
-                        {proof.note ? <Text style={sharedStyles.muted}>{proof.note}</Text> : null}
-                        <Pill
-                          label={proof.status}
-                          tone={proof.status === 'CONFIRMED' ? 'success' : proof.status === 'REJECTED' ? 'error' : 'warning'}
-                        />
-                      </View>
-                    );
-                  })}
-                </Card>
-              </>
-            ) : null}
+            {canUpload || proofs.length > 0 ? <SectionTitle title="Konfirmasi ke Pembeli" /> : null}
 
-            <Card style={sharedStyles.gap}>
-              <View style={sharedStyles.between}>
-                <Text style={sharedStyles.body}>Total produk</Text>
-                <Text style={sharedStyles.strong}>{formatRupiah(order.items_total)}</Text>
-              </View>
-              <View style={sharedStyles.between}>
-                <Text style={sharedStyles.body}>Pengiriman</Text>
-                <Text style={sharedStyles.strong}>{formatRupiah(order.shipping_total)}</Text>
-              </View>
-              <View style={sharedStyles.between}>
-                <Text style={sharedStyles.strong}>Total</Text>
-                <Text style={styles.total}>{formatRupiah(order.total)}</Text>
-              </View>
-            </Card>
-
-            {order.status === 'PROSES_PENGERJAAN' ? (
+            {canUpload ? (
               <Card style={sharedStyles.gap}>
-                <SectionTitle title="Unggah Bukti" />
+                {revision ? (
+                  <Text style={styles.note}>
+                    Pembeli minta revisi: {revision.reply_note || 'tanpa catatan'}
+                  </Text>
+                ) : null}
                 <Text style={sharedStyles.muted}>
-                  Foto hasil pesanan wajib diunggah agar pembeli bisa mengonfirmasi.
+                  {revision
+                    ? 'Kirim foto baru setelah pesanan diperbaiki.'
+                    : 'Kirim foto hasil pesanan supaya pembeli bisa mengonfirmasi.'}
                 </Text>
                 <ImagePickerField label="Foto hasil pesanan" uri={proofUri} onChange={setProofUri} />
                 <Field
@@ -228,6 +208,23 @@ export default function SellerOrderDetailScreen(): React.JSX.Element {
                 />
               </Card>
             ) : null}
+
+            {proofs.map((proof) => {
+              const url = resolveAssetUrl(proof.image_url);
+              const status = PROOF_STATUS[proof.status] ?? PROOF_STATUS.PENDING;
+              return (
+                <Card key={proof.id} style={sharedStyles.gap}>
+                  {url ? <PhotoPreview uri={url} label="Foto hasil pesanan" /> : null}
+                  <Pill label={status.label} tone={status.tone} />
+                  {proof.note ? (
+                    <Text style={sharedStyles.muted}>Catatanmu: {proof.note}</Text>
+                  ) : null}
+                  {proof.reply_note ? (
+                    <Text style={styles.note}>Tanggapan pembeli: {proof.reply_note}</Text>
+                  ) : null}
+                </Card>
+              );
+            })}
 
             {nextAction ? (
               <FilledButton
@@ -246,11 +243,31 @@ export default function SellerOrderDetailScreen(): React.JSX.Element {
               </Text>
             ) : null}
 
-            {!nextAction && order.status !== 'PROSES_PENGERJAAN' ? (
+            {!nextAction && !canUpload ? (
               <Text style={[sharedStyles.muted, styles.center]}>
                 Tidak ada aksi untuk status ini.
               </Text>
             ) : null}
+
+            <SectionTitle title="Rincian Pembayaran" />
+            <Card style={sharedStyles.gap}>
+              <View style={sharedStyles.between}>
+                <Text style={sharedStyles.body}>Total produk</Text>
+                <Text style={sharedStyles.strong}>{formatRupiah(order.items_total)}</Text>
+              </View>
+              <View style={sharedStyles.between}>
+                <Text style={sharedStyles.body}>Pengiriman</Text>
+                <Text style={sharedStyles.strong}>{formatRupiah(order.shipping_total)}</Text>
+              </View>
+              <View style={sharedStyles.between}>
+                <Text style={sharedStyles.body}>Biaya layanan</Text>
+                <Text style={sharedStyles.strong}>{formatRupiah(deriveServiceFee(order))}</Text>
+              </View>
+              <View style={sharedStyles.between}>
+                <Text style={sharedStyles.strong}>Total</Text>
+                <Text style={styles.total}>{formatRupiah(order.total)}</Text>
+              </View>
+            </Card>
           </>
         ) : null}
       </PageScroll>
@@ -269,7 +286,6 @@ const styles = StyleSheet.create({
   thumb: { width: 52, height: 52, borderRadius: Radius.md, backgroundColor: Colors.surfaceContainerHigh },
   thumbFallback: { alignItems: 'center', justifyContent: 'center' },
   price: { fontFamily: Fonts.bodySemiBold, fontSize: 12, color: Colors.primary },
-  proof: { width: '100%', height: 190, borderRadius: Radius.md },
   total: { fontFamily: Fonts.headlineMedium, fontSize: 18, color: Colors.primary },
   center: { textAlign: 'center' },
 });

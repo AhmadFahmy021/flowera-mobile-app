@@ -14,6 +14,7 @@ import {
 } from '@/components/ui/kit';
 import { Colors } from '@/constants/theme';
 import { createUser, getUser, updateUser } from '@/data/admin';
+import { validatePassword } from '@/data/auth/validation';
 import { useAsyncData } from '@/hooks/use-async-data';
 
 export default function AdminUserFormScreen(): React.JSX.Element {
@@ -39,6 +40,11 @@ export default function AdminUserFormScreen(): React.JSX.Element {
   const save = async (): Promise<void> => {
     if (!name.trim() || !email.trim() || (isNew && !password.trim())) {
       Alert.alert('Data belum lengkap', 'Nama, email, dan password wajib diisi untuk akun baru.');
+      return;
+    }
+    const passwordError = password.trim() ? validatePassword(password.trim()) : null;
+    if (passwordError) {
+      Alert.alert('Password terlalu pendek', passwordError);
       return;
     }
     setSaving(true);
@@ -86,7 +92,7 @@ export default function AdminUserFormScreen(): React.JSX.Element {
             label={isNew ? 'Password' : 'Password baru (opsional)'}
             value={password}
             onChangeText={(password) => setDraft((current) => ({ ...current, password }))}
-            placeholder={isNew ? 'Minimal 6 karakter' : 'Kosongkan jika tidak diubah'}
+            placeholder={isNew ? 'Minimal 8 karakter' : 'Kosongkan jika tidak diubah'}
             secureTextEntry
           />
         </Card>

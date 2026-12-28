@@ -175,7 +175,7 @@ export interface OrderPushData {
 }
 
 /** Hanya path internal yang dikenal yang boleh dibuka dari notifikasi. */
-const ALLOWED_URL = /^\/(?:orders|notifications|order\/\d+|seller\/orders|seller\/order\/\d+)$/;
+const ALLOWED_URL = /^\/(?:orders|order\/\d+|seller\/orders|seller\/order\/\d+)$/;
 
 export function readNotificationUrl(data: unknown): string | null {
   const url = (data as { url?: unknown } | null | undefined)?.url;

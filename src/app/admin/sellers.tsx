@@ -53,7 +53,7 @@ export default function AdminSellersScreen(): React.JSX.Element {
     <View style={styles.screen}>
       <ScreenHeader
         title="Penjual"
-        subtitle={`${sellers.length} seller terdaftar`}
+        subtitle={`${sellers.length} penjual terdaftar`}
         onBack={() => router.back()}
         right={
           <TouchableOpacity style={styles.addIcon} onPress={() => router.push('/admin/seller/new')}>
@@ -65,7 +65,7 @@ export default function AdminSellersScreen(): React.JSX.Element {
         {error ? <ErrorBanner message={error} onRetry={() => void reload()} /> : null}
         {loading && !data ? <LoadingView label="Memuat penjual..." /> : null}
         {!loading && sellers.length === 0 ? (
-          <EmptyState icon="storefront" title="Belum ada penjual" message="Tambahkan akun seller untuk membuka toko baru." />
+          <EmptyState icon="storefront" title="Belum ada penjual" message="Tambahkan akun penjual untuk membuka toko baru." />
         ) : null}
 
         {sellers.map((seller) => (

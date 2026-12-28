@@ -14,6 +14,7 @@ import {
 } from '@/components/ui/kit';
 import { Colors } from '@/constants/theme';
 import { createSeller, getSeller, updateSeller } from '@/data/admin';
+import { validatePassword } from '@/data/auth/validation';
 import { useAsyncData } from '@/hooks/use-async-data';
 import type { SellerRecord } from '@/types/models';
 
@@ -94,6 +95,11 @@ export default function AdminSellerFormScreen(): React.JSX.Element {
       Alert.alert('Data belum lengkap', 'Nama, email, dan password wajib diisi untuk seller baru.');
       return;
     }
+    const passwordError = form.password.trim() ? validatePassword(form.password.trim()) : null;
+    if (passwordError) {
+      Alert.alert('Password terlalu pendek', passwordError);
+      return;
+    }
     setSaving(true);
     try {
       const payload = {
@@ -126,7 +132,7 @@ export default function AdminSellerFormScreen(): React.JSX.Element {
     <View style={styles.screen}>
       <ScreenHeader
         title={isNew ? 'Tambah Penjual' : 'Edit Penjual'}
-        subtitle="Akun seller dan detail toko"
+        subtitle="Akun penjual dan detail toko"
         onBack={() => router.back()}
       />
       <PageScroll>
@@ -134,15 +140,15 @@ export default function AdminSellerFormScreen(): React.JSX.Element {
         {loading && !isNew ? <LoadingView label="Memuat penjual..." /> : null}
 
         <Card style={sharedStyles.gap}>
-          <Text style={sharedStyles.strong}>Akun seller</Text>
+          <Text style={sharedStyles.strong}>Akun penjual</Text>
           <Field label="Nama" value={form.name} onChangeText={set('name')} placeholder="Nama lengkap" />
-          <Field label="Email" value={form.email} onChangeText={set('email')} placeholder="seller@email.com" keyboardType="email-address" autoCapitalize="none" />
+          <Field label="Email" value={form.email} onChangeText={set('email')} placeholder="penjual@email.com" keyboardType="email-address" autoCapitalize="none" />
           <Field label="Nomor HP" value={form.phone} onChangeText={set('phone')} placeholder="08xxxxxxxxxx" keyboardType="phone-pad" />
           <Field
             label={isNew ? 'Password' : 'Password baru (opsional)'}
             value={form.password}
             onChangeText={set('password')}
-            placeholder={isNew ? 'Minimal 6 karakter' : 'Kosongkan jika tidak diubah'}
+            placeholder={isNew ? 'Minimal 8 karakter' : 'Kosongkan jika tidak diubah'}
             secureTextEntry
           />
         </Card>

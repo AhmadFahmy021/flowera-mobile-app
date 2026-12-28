@@ -75,7 +75,7 @@ export default function AdminUsersScreen(): React.JSX.Element {
               <Text style={sharedStyles.muted}>{user.email}</Text>
               <Text style={sharedStyles.muted}>{user.phone_number ?? 'Nomor HP belum diisi'}</Text>
               <View style={styles.badges}>
-                <Pill label={user.admin ? 'Admin' : user.seller ? 'Seller' : 'Customer'} tone={user.admin ? 'primary' : user.seller ? 'success' : 'muted'} />
+                <Pill label={user.admin ? 'Admin' : user.seller ? 'Penjual' : 'Pelanggan'} tone={user.admin ? 'primary' : user.seller ? 'success' : 'muted'} />
               </View>
             </View>
             <View style={styles.actions}>

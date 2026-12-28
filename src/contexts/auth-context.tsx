@@ -246,6 +246,6 @@ export function useAuth(): AuthContextValue {
 
 export function roleLabel(role: ProfileRole): string {
   if (role === 'admin') return 'Admin';
-  if (role === 'seller') return 'Florist';
+  if (role === 'seller') return 'Penjual';
   return 'Pelanggan';
 }

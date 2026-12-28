@@ -4,6 +4,7 @@ import { router, useFocusEffect } from 'expo-router';
 import React, { useCallback, useMemo, useState } from 'react';
 import { Alert, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 
+import { PaymentResult } from '@/components/payment-result';
 import {
   Card,
   DateField,
@@ -15,7 +16,6 @@ import {
   LoadingView,
   OutlineButton,
   PageScroll,
-  Pill,
   ScreenHeader,
   SectionTitle,
   sharedStyles,
@@ -30,7 +30,6 @@ import {
   getCheckoutDraft,
 } from '@/data/checkout-draft';
 import { placeOrder, previewCheckout } from '@/data/orders';
-import { QrisCode } from '@/components/qris-code';
 import { useAsyncData } from '@/hooks/use-async-data';
 import type {
   Address,
@@ -177,32 +176,11 @@ export default function CheckoutScreen(): React.JSX.Element {
   }
 
   if (result) {
-    const qr = resolveAssetUrl(result.payment.qr_url);
     return (
       <View style={styles.screen}>
         <ScreenHeader title="Pembayaran" subtitle={result.order_number} />
         <PageScroll>
-          <Card style={styles.successCard}>
-            <View style={styles.successIcon}>
-              <MaterialIcons name="check" size={30} color={Colors.onPrimary} />
-            </View>
-            <Text style={styles.successTitle}>Pesanan berhasil dibuat</Text>
-            <Text style={sharedStyles.muted}>
-              Selesaikan pembayaran QRIS sebelum kedaluwarsa agar pesanan diproses.
-            </Text>
-            {isBooking ? (
-              <Text style={sharedStyles.strong}>Booking untuk {formatIsoDate(bookingDate)}</Text>
-            ) : null}
-            {qr ? <QrisCode url={qr} orderNumber={result.order_number} size={230} /> : null}
-            <Pill label={result.payment.status} tone="warning" />
-            <Text style={styles.total}>{formatRupiah(result.summary.total)}</Text>
-            <FilledButton
-              label="Lihat Pesanan"
-              icon="receipt-long"
-              onPress={() => router.replace(`/order/${result.order_id}`)}
-            />
-            <OutlineButton label="Kembali ke Beranda" onPress={() => router.replace('/home')} />
-          </Card>
+          <PaymentResult result={result} bookingDate={isBooking ? bookingDate : undefined} />
         </PageScroll>
       </View>
     );
@@ -556,17 +534,6 @@ const styles = StyleSheet.create({
   shippingText: { flex: 1, gap: 2 },
   shippingName: { fontFamily: Fonts.bodySemiBold, fontSize: 12, color: Colors.onSurface },
   shippingCost: { fontFamily: Fonts.bodySemiBold, fontSize: 12, color: Colors.primary },
-  successCard: { alignItems: 'center', gap: 12 },
-  successIcon: {
-    width: 56,
-    height: 56,
-    borderRadius: 28,
-    backgroundColor: Colors.secondary,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  successTitle: { fontFamily: Fonts.headlineMedium, fontSize: 20, color: Colors.onSurface },
-  total: { fontFamily: Fonts.headlineMedium, fontSize: 22, color: Colors.primary },
   summaryValue: { fontFamily: Fonts.bodyMedium, fontSize: 12, color: Colors.onSurface },
   summaryStrong: { fontFamily: Fonts.bodyBold, fontSize: 14, color: Colors.primary },
 });

@@ -50,9 +50,9 @@ const HERO_INTERVAL_MS = 15000;
 const SEARCH_DEBOUNCE_MS = 300;
 
 const NAV_ITEMS: NavItem[] = [
-  { key: 'home', icon: 'home', label: 'Home' },
-  { key: 'orders', icon: 'shopping-bag', label: 'Orders' },
-  { key: 'profile', icon: 'person', label: 'Profile' },
+  { key: 'home', icon: 'home', label: 'Beranda' },
+  { key: 'orders', icon: 'shopping-bag', label: 'Pesanan' },
+  { key: 'profile', icon: 'person', label: 'Profil' },
 ];
 
 const NO_PRODUCTS: HomeProduct[] = [];
@@ -150,7 +150,7 @@ export default function HomeScreen(): React.JSX.Element {
   };
 
   const handleCustomBouquet = (): void => {
-    Alert.alert('Custom Bouquet', 'Fitur custom bouquet belum tersedia di aplikasi.');
+    Alert.alert('Buket Custom', 'Fitur buket custom belum tersedia di aplikasi.');
   };
 
   const handleNavPress = (key: NavItem['key']): void => {
@@ -208,7 +208,7 @@ export default function HomeScreen(): React.JSX.Element {
             {HERO_SLIDES.map((slide) => (
               <View key={slide.id} style={[styles.heroSlide, { width: slideWidth }]}>
                 <Image
-                  source={{ uri: slide.imageUrl }}
+                  source={slide.image}
                   style={StyleSheet.absoluteFill}
                   contentFit="cover"
                   transition={200}
@@ -230,7 +230,7 @@ export default function HomeScreen(): React.JSX.Element {
                     style={styles.heroButton}
                     onPress={handleShopCollection}
                     activeOpacity={0.85}>
-                    <Text style={styles.heroButtonLabel}>Shop The Collection</Text>
+                    <Text style={styles.heroButtonLabel}>Lihat Koleksi</Text>
                   </TouchableOpacity>
                 </View>
               </View>
@@ -244,7 +244,7 @@ export default function HomeScreen(): React.JSX.Element {
                 onPress={() => setCurrentSlide(index)}
                 activeOpacity={0.8}
                 accessibilityRole="button"
-                accessibilityLabel={`Slide ${index + 1}`}
+                accessibilityLabel={`Banner ${index + 1}`}
                 style={[styles.heroDot, index === currentSlide ? styles.heroDotActive : null]}
               />
             ))}
@@ -300,7 +300,7 @@ export default function HomeScreen(): React.JSX.Element {
               onPress={handleCustomBouquet}
               activeOpacity={0.85}>
               <MaterialIcons name="brush" size={16} color={Colors.onPrimary} />
-              <Text style={styles.chipLabelActive}>Custom Bouquet</Text>
+              <Text style={styles.chipLabelActive}>Buket Custom</Text>
             </TouchableOpacity>
           </ScrollView>
         </View>
@@ -308,12 +308,12 @@ export default function HomeScreen(): React.JSX.Element {
         <View style={styles.explore}>
           <View style={styles.tabs}>
             <TabButton
-              label="Trending Bouquets"
+              label="Buket Pilihan"
               active={activeTab === 'products'}
               onPress={() => setActiveTab('products')}
             />
             <TabButton
-              label="Nearby Florists"
+              label="Toko Bunga"
               active={activeTab === 'florists'}
               onPress={() => setActiveTab('florists')}
             />
@@ -346,14 +346,14 @@ export default function HomeScreen(): React.JSX.Element {
               </View>
             )
           ) : isHomeLoading ? (
-            <LoadingCard label="Memuat florist..." />
+            <LoadingCard label="Memuat toko bunga..." />
           ) : homeError ? (
             <ErrorCard message={homeError} onRetry={reloadHome} />
           ) : florists.length === 0 ? (
             <View style={styles.emptyState}>
               <MaterialIcons name="storefront" size={64} color={Colors.outline} />
-              <Text style={styles.emptyTitle}>Belum ada florist</Text>
-              <Text style={styles.emptyText}>Belum ada toko florist yang terdaftar.</Text>
+              <Text style={styles.emptyTitle}>Belum ada toko bunga</Text>
+              <Text style={styles.emptyText}>Toko yang terdaftar akan tampil di sini.</Text>
             </View>
           ) : (
             <View style={styles.floristList}>
@@ -575,7 +575,7 @@ function FloristCard({
         </View>
       </View>
       <TouchableOpacity style={styles.floristButton} onPress={onVisit} activeOpacity={0.85}>
-        <Text style={styles.floristButtonLabel}>Visit Shop</Text>
+        <Text style={styles.floristButtonLabel}>Kunjungi Toko</Text>
       </TouchableOpacity>
     </View>
   );
@@ -777,7 +777,6 @@ const styles = StyleSheet.create({
     gap: StackMd,
   },
   tabs: {
-    alignSelf: 'flex-start',
     flexDirection: 'row',
     gap: 8,
     padding: 4,
@@ -787,7 +786,9 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.surfaceContainerLow,
   },
   tabButton: {
-    paddingHorizontal: 24,
+    flex: 1,
+    alignItems: 'center',
+    paddingHorizontal: 8,
     paddingVertical: 10,
     borderRadius: Radius.sm,
   },

@@ -57,7 +57,6 @@ function RootNavigator({ fontsReady }: { fontsReady: boolean }): React.JSX.Eleme
         <Stack.Screen name="avatar-camera" />
         <Stack.Screen name="profile-edit" />
         <Stack.Screen name="password" />
-        <Stack.Screen name="notifications" />
         <Stack.Screen name="orders" />
         <Stack.Screen name="order/[id]" />
         <Stack.Screen name="cart" />

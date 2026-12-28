@@ -16,27 +16,19 @@ import {
 import { Colors, Fonts, Radius } from '@/constants/theme';
 import { getOrderStatusLabel, statusTone } from '@/data/order-utils';
 import { listSellerOrders } from '@/data/seller';
-import { listBookings } from '@/data/seller-stats';
+import { filterSellerOrders, SELLER_FILTERS, type SellerFilterKey } from '@/data/seller-stats';
 import { useAsyncData } from '@/hooks/use-async-data';
 import { useOrderPush } from '@/hooks/use-order-push';
 import { formatRupiah } from '@/utils/format';
 
-const FILTERS = [
-  { key: 'all', label: 'Semua' },
-  { key: 'booking', label: 'Booking' },
-] as const;
-
-type FilterKey = (typeof FILTERS)[number]['key'];
-
 export default function SellerOrdersScreen(): React.JSX.Element {
   const params = useLocalSearchParams<{ filter?: string }>();
-  const [filter, setFilter] = useState<FilterKey>(params.filter === 'booking' ? 'booking' : 'all');
+  const [filter, setFilter] = useState<SellerFilterKey>(
+    SELLER_FILTERS.find((item) => item.key === params.filter)?.key ?? 'all'
+  );
   const load = useCallback(() => listSellerOrders(), []);
   const { data, loading, error, reload } = useAsyncData(load);
-  const orders = useMemo(
-    () => (filter === 'booking' ? listBookings(data ?? []) : (data ?? [])),
-    [data, filter]
-  );
+  const orders = useMemo(() => filterSellerOrders(data ?? [], filter), [data, filter]);
 
   useFocusEffect(
     useCallback(() => {
@@ -58,8 +50,9 @@ export default function SellerOrdersScreen(): React.JSX.Element {
       />
       <PageScroll refreshControl={<RefreshControl refreshing={loading} onRefresh={() => void reload()} />}>
         <View style={styles.filters}>
-          {FILTERS.map((item) => {
+          {SELLER_FILTERS.map((item) => {
             const active = item.key === filter;
+            const count = filterSellerOrders(data ?? [], item.key).length;
             return (
               <TouchableOpacity
                 key={item.key}
@@ -67,7 +60,7 @@ export default function SellerOrdersScreen(): React.JSX.Element {
                 onPress={() => setFilter(item.key)}
                 activeOpacity={0.8}>
                 <Text style={[styles.filterText, active ? styles.filterTextActive : null]}>
-                  {item.label}
+                  {count > 0 ? `${item.label} (${count})` : item.label}
                 </Text>
               </TouchableOpacity>
             );
@@ -80,11 +73,11 @@ export default function SellerOrdersScreen(): React.JSX.Element {
         {!loading && orders.length === 0 ? (
           <EmptyState
             icon="receipt-long"
-            title={filter === 'booking' ? 'Belum ada booking' : 'Belum ada pesanan'}
+            title={filter === 'all' ? 'Belum ada pesanan' : 'Tidak ada pesanan di tab ini'}
             message={
-              filter === 'booking'
-                ? 'Pesanan untuk tanggal tertentu akan tampil di sini, yang terdekat paling atas.'
-                : 'Pesanan dari pembeli akan tampil di sini setelah pembayaran berhasil.'
+              filter === 'all'
+                ? 'Pesanan dari pembeli akan tampil di sini.'
+                : 'Coba pilih tab lain untuk melihat pesanan tokomu.'
             }
           />
         ) : null}
@@ -124,7 +117,7 @@ export default function SellerOrdersScreen(): React.JSX.Element {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: Colors.background },
-  filters: { flexDirection: 'row', gap: 8, marginBottom: 4 },
+  filters: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 4 },
   filter: {
     paddingHorizontal: 12,
     paddingVertical: 7,

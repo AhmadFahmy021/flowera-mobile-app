@@ -3,6 +3,7 @@
     "name": "Flowera",
     "slug": "flowera-mobile-app",
     "version": "1.0.0",
+    "description": "Marketplace buket bunga: pilih buket, bayar dengan QRIS, dan periksa foto hasil rangkaian sebelum dikirim.",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "floweramobileapp",

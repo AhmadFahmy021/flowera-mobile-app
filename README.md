@@ -1,121 +1,130 @@
-# Welcome to your Expo app 👋
+# Flowera
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+Flowera adalah marketplace buket bunga untuk Android. Pembeli sering ragu memesan
+bunga secara online karena tidak tahu hasil rangkaiannya. Di Flowera, penjual
+mengirim foto hasil rangkaian dulu, lalu pembeli menyetujuinya atau meminta revisi
+sebelum buket dikirim.
 
-## Get started
+Aplikasi ini dipakai oleh pembeli buket, pemilik toko bunga, dan admin. Dibuat
+untuk Ujian Akhir Praktikum Pemrograman Mobile, Universitas Muhammadiyah Malang.
 
-1. Install dependencies
+## Tampilan
+
+| Beranda | Produk | Titik alamat |
+|---|---|---|
+| ![Beranda](docs/screenshots/beranda.jpg) | ![Detail produk](docs/screenshots/produk.jpg) | ![Pilih alamat di peta](docs/screenshots/peta.jpg) |
+
+| Pembayaran | Cek foto hasil | Dasbor penjual |
+|---|---|---|
+| ![Pembayaran QRIS](docs/screenshots/pembayaran.jpg) | ![Detail pesanan](docs/screenshots/pesanan.jpg) | ![Dasbor penjual](docs/screenshots/penjual.jpg) |
+
+Tangkapan layar memakai data contoh.
+
+## Tech Stack
+
+- **Aplikasi:** React Native 0.88, Expo SDK 58, Expo Router, TypeScript
+- **Backend:** REST API NestJS dan TypeORM (repositori terpisah)
+- **Database:** PostgreSQL di Supabase
+- **Pembayaran:** QRIS lewat Midtrans Sandbox
+- **Notifikasi:** Expo Notifications dan Firebase Cloud Messaging
+- **Peta:** Leaflet dan OpenStreetMap
+
+## Akun Demo
+
+| Peran | Email | Password |
+|---|---|---|
+| Pembeli | `pembeli.demo@flowera.id` | `12345678` |
+| Penjual | `penjual.demo@flowera.id` | `12345678` |
+
+Beranda dan detail produk bisa dibuka tanpa login.
+
+## Fitur Utama
+
+1. **Autentikasi dan profil:** daftar, masuk, ubah password, serta foto profil dari kamera atau galeri.
+2. **Katalog:** pencarian, kategori, varian, dan add-on seperti kartu ucapan.
+3. **Keranjang dan checkout:** pilihan alamat lewat peta atau GPS, serta ongkir per kurir.
+4. **Pembayaran QRIS:** kode QR bisa diunduh, dan status pembayarannya bisa dicek dari aplikasi.
+5. **Booking tanggal:** buket dipesan untuk tanggal acara, dan penjual diingatkan saat mulai merangkai.
+6. **Persetujuan foto hasil:** pembeli menyetujui atau meminta revisi dengan catatan.
+7. **Notifikasi status pesanan** untuk pembeli dan penjual.
+8. **Dasbor penjual:** ringkasan penjualan, produk, varian, serta pesanan dengan filter status.
+9. **Panel admin:** pengguna, penjual, kategori, dan semua pesanan.
+
+## Cara Menjalankan Lokal
+
+Butuh Node.js versi LTS dan npm.
+
+1. Salin konfigurasi:
+
+   ```bash
+   cp .env.example .env
+   ```
+
+2. Pasang dependency:
 
    ```bash
    npm install
    ```
 
-2. Start the app
+3. Jalankan aplikasi:
 
    ```bash
-   npx expo start
+   npx expo start --go
    ```
 
-In the output, you'll find options to open the app in a
+   Pindai kode QR dengan Expo Go, atau tekan `w` untuk membuka versi web.
 
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
+Data tidak perlu di-seed karena `.env.example` mengarah ke API publik Flowera. Untuk
+memakai backend sendiri, ubah `EXPO_PUBLIC_API_URL` di `.env`, lalu mulai ulang Metro
+dengan `npx expo start -c`.
 
-You can start developing by editing the files inside the **app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
+Notifikasi push tidak berjalan di Expo Go Android. Untuk mencobanya, pakai APK rilis
+atau development build.
 
-## Backend API
+## Rilis APK
 
-Beranda memuat kategori, produk, dan florist dari Flowera REST API
-(`GET /api/user/home`). Alamat API default diturunkan dari host Metro
-(`http://<host-metro>:3001/api`) agar perangkat fisik bisa mengakses backend
-di LAN. Override bila backend berjalan di host lain:
+Unduh `app.apk` versi terbaru di halaman
+[GitHub Releases](https://github.com/AhmadFahmy021/flowera-mobile-app/releases).
 
-```bash
-EXPO_PUBLIC_API_URL=http://192.168.1.10:3001/api npx expo start
-```
-
-Kalau `EXPO_PUBLIC_API_URL` berisi URL publik (mis. tunnel
-`https://flowera-api.ayubi.my.id/api`), nilainya dipakai apa adanya dan
-`EXPO_PUBLIC_API_HOST` diabaikan.
-
-`EXPO_PUBLIC_FILE_URL` mengatur origin gambar upload; default-nya origin API.
-
-## Booking (pesan untuk tanggal tertentu)
-
-Di checkout pembeli bisa memilih **Booking tanggal**. Pesanannya tetap pesanan
-biasa yang dibayar lunas lewat QRIS, hanya ditambah target tanggal tiba.
-
-- Paling cepat: hari ini + lama kirim kurir + 2 hari merangkai. Paling jauh 90
-  hari. Aturannya di backend (`src/common/helpers/booking.helper.ts`); aplikasi
-  memakai `src/utils/booking.ts` supaya kalender hanya menawarkan tanggal valid.
-- Penjual bisa langsung mengonfirmasi, tetapi "Mulai Kerjakan" baru aktif di
-  hari mulai merangkai. Backend juga menolak kalau terlalu awal.
-- Di hari itu penjual dan pembeli menerima push pengingat, dicek tiap jam pukul
-  08.00-20.00 WIB (`src/booking/booking-reminder.scheduler.ts` di backend).
-- Pilihan booking hanya muncul bila backend sudah mendukungnya. Setup backend:
-  `pnpm migration:run` (kolom baru di tabel `ORDER`), lalu restart API.
-
-## Push notification status pesanan
-
-Pembeli dan penjual menerima push notification setiap status pesanan berubah
-(dibayar, dikonfirmasi penjual, dikerjakan, foto hasil siap dicek, revisi,
-dikirim, diterima). Tap notifikasi membuka detail pesanan (`/order/<id>` untuk
-pembeli, `/seller/order/<id>` untuk penjual). Status izin notifikasi
-ada di **Profil → Notifikasi**.
-
-- Kode aplikasi: `src/lib/push-notifications.ts` (izin, channel `orders`,
-  Expo push token), `src/contexts/push-context.tsx` (daftar token ke backend
-  setiap login), `src/hooks/use-notification-observer.ts` (terima notifikasi
-  dan perutean saat di-tap).
-- Backend: modul `src/push` (tabel `PUSH_TOKEN`, endpoint
-  `/api/user/push-token`, pengiriman lewat Expo Push API).
-
-Push remote **tidak jalan di Expo Go Android** (sejak SDK 53); pakai
-development build. Setup sekali:
-
-1. `npx eas-cli@latest init` — membuat project EAS dan menulis
-   `extra.eas.projectId` ke `app.json`.
-2. Firebase Console → buat project → tambah aplikasi Android dengan package
-   `com.flowera.praktikum` → unduh `google-services.json` ke root project ini.
-3. Firebase → Project settings → Service accounts → *Generate new private key*,
-   lalu unggah lewat `npx eas-cli@latest credentials` (Android → development →
-   Google Service Account → *Manage your Google Service Account Key for Push
-   Notifications (FCM V1)*). File kunci ini **jangan** di-commit.
-4. `npx eas-cli@latest build --profile development --platform android`, pasang
-   APK-nya, lalu `npx expo start` dan buka lewat development build.
-5. Backend: `pnpm migration:run` (membuat tabel `PUSH_TOKEN`), lalu restart API.
-
-Cara mencoba: masuk sebagai pembeli di perangkat, lalu ubah status pesanannya
-dari akun penjual. Notifikasi lokal muncul setelah akun baru berhasil dibuat.
-
-## Get a fresh project
-
-When you're ready, run:
+Untuk membuat berkas rilis sendiri:
 
 ```bash
-npm run reset-project
+npx eas-cli@latest build -p android --profile preview
+npx expo export --platform web
 ```
 
-This command will move the starter code to the **app-example** directory and create a blank **app** directory where you can start developing.
+Perintah pertama menghasilkan APK. Perintah kedua menghasilkan folder `dist/` untuk
+`web-dist.zip`.
 
-### Other setup steps
+## Video Marketing
 
-- To set up ESLint for linting, run `npx expo lint`, or follow our guide on ["Using ESLint and Prettier"](https://docs.expo.dev/guides/using-eslint/)
-- If you'd like to set up unit testing, follow our guide on ["Unit Testing with Jest"](https://docs.expo.dev/develop/unit-testing/)
-- Learn more about the TypeScript setup in this template in our guide on ["Using TypeScript"](https://docs.expo.dev/guides/typescript/)
+- Instagram: menyusul
 
-## Learn more
+## Dokumentasi Kode
 
-To learn more about developing your project with Expo, look at the following resources:
+Penjelasan struktur kode, alur data, dan pemetaan ke modul praktikum ada di
+[Dokumentasi Alur Logika](docs/Dokumentasi-Alur-Logika-Flowera.pdf).
 
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
+<details>
+<summary>Catatan pengembang: push notification</summary>
 
-## Join the community
+- Izin, channel `orders`, dan Expo push token: `src/lib/push-notifications.ts`.
+- Pendaftaran token ke backend setelah login: `src/contexts/push-context.tsx`.
+- Tap notifikasi membuka detail pesanan: `src/hooks/use-notification-observer.ts`.
 
-Join our community of developers creating universal apps.
+Kunci service account Firebase diunggah lewat `npx eas-cli@latest credentials` dan
+**tidak boleh** di-commit. `google-services.json` boleh ikut repo karena bukan kunci
+rahasia dan dibutuhkan saat build.
 
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+</details>
+
+<details>
+<summary>Catatan pengembang: booking</summary>
+
+- Tanggal paling cepat adalah hari ini ditambah lama kirim kurir dan 2 hari
+  merangkai. Paling jauh 90 hari.
+- Aturannya ada di backend dan diperiksa ulang di sana. Aplikasi memakai
+  `src/utils/booking.ts` supaya kalender hanya menawarkan tanggal yang valid.
+- Tombol "Mulai Kerjakan" baru aktif di hari mulai merangkai.
+
+</details>

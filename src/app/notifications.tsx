@@ -54,6 +54,7 @@ const BUYER_EVENTS = [
   'Pesanan sedang dikerjakan',
   'Foto hasil siap dicek (setujui / minta revisi)',
   'Pesanan sedang dikirim',
+  'Booking masuk jadwal pengerjaan',
 ];
 
 const SELLER_EVENTS = [
@@ -61,6 +62,7 @@ const SELLER_EVENTS = [
   'Pembeli menyetujui foto hasil',
   'Pembeli meminta revisi',
   'Pesanan diterima pembeli',
+  'Waktunya merangkai booking',
 ];
 
 export default function NotificationsScreen(): React.JSX.Element {

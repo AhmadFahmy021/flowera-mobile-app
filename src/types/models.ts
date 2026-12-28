@@ -196,6 +196,10 @@ export interface OrderRecord {
   shipping_total: number;
   isCustomerConfirmed: string;
   note?: string | null;
+  /** Tanggal tiba booking (`YYYY-MM-DD`); kosong untuk pesanan biasa. */
+  deliveryDate?: string | null;
+  /** Hari paling awal penjual boleh mulai merangkai booking. */
+  workStartDate?: string | null;
   createdAt: string;
   updatedAt?: string;
   order_item: OrderItemRecord[];
@@ -238,9 +242,16 @@ export interface CheckoutPreviewItem {
   store_id: number;
 }
 
+export interface BookingRule {
+  preparation_days: number;
+  max_days: number;
+}
+
 export interface CheckoutPreviewData {
   items: CheckoutPreviewItem[];
   shipping_options: StoreShippingOption[];
+  /** Tidak ada bila backend belum mendukung booking. */
+  booking?: BookingRule;
   summary: {
     items_total: number;
     service_fee: number;

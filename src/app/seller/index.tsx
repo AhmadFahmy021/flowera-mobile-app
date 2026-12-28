@@ -4,6 +4,7 @@ import { router, useFocusEffect } from 'expo-router';
 import React, { useCallback, useMemo } from 'react';
 import { RefreshControl, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 
+import { BookingTag } from '@/components/booking-info';
 import {
   Card,
   EmptyState,
@@ -25,6 +26,7 @@ import { computeSellerStats } from '@/data/seller-stats';
 import { useAsyncData } from '@/hooks/use-async-data';
 import { useOrderPush } from '@/hooks/use-order-push';
 import type { SellerOrderRecord, StoreRecord } from '@/types/models';
+import { formatIsoDate } from '@/utils/date';
 import { formatRupiah } from '@/utils/format';
 
 const MAX_ACTION_ORDERS = 3;
@@ -182,6 +184,7 @@ export default function SellerHomeScreen(): React.JSX.Element {
                           tone={statusTone(order.status)}
                         />
                       </View>
+                      <BookingTag order={order} />
                       <View style={sharedStyles.between}>
                         <Text style={sharedStyles.muted}>{order.user_id?.name ?? 'Pembeli'}</Text>
                         <Text style={sharedStyles.strong}>{formatRupiah(order.total)}</Text>
@@ -189,6 +192,41 @@ export default function SellerHomeScreen(): React.JSX.Element {
                     </Card>
                   </TouchableOpacity>
                 ))}
+
+                {stats.scheduledBookings.length > 0 ? (
+                  <>
+                    <SectionTitle
+                      title="Booking Terjadwal"
+                      action={
+                        <TouchableOpacity
+                          onPress={() =>
+                            router.push({
+                              pathname: '/seller/orders',
+                              params: { filter: 'booking' },
+                            })
+                          }>
+                          <Text style={sharedStyles.link}>
+                            Lihat semua ({stats.scheduledBookings.length})
+                          </Text>
+                        </TouchableOpacity>
+                      }
+                    />
+                    {stats.scheduledBookings.slice(0, MAX_ACTION_ORDERS).map((order) => (
+                      <TouchableOpacity
+                        key={order.id}
+                        onPress={() => router.push(`/seller/order/${order.id}`)}
+                        activeOpacity={0.85}>
+                        <Card style={sharedStyles.gap}>
+                          <BookingTag order={order} />
+                          <Text style={sharedStyles.muted}>
+                            {order.user_id?.name ?? 'Pembeli'} · mulai dirangkai{' '}
+                            {formatIsoDate(order.workStartDate)}
+                          </Text>
+                        </Card>
+                      </TouchableOpacity>
+                    ))}
+                  </>
+                ) : null}
               </>
             ) : (
               <ErrorBanner

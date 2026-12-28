@@ -12,6 +12,7 @@ export interface DatePickerSheetProps {
   visible: boolean;
   /** Tanggal terpilih, format `YYYY-MM-DD`. */
   value?: string | null;
+  minimumDate?: Date;
   maximumDate?: Date;
   onCancel: () => void;
   onSelect: (isoDate: string) => void;
@@ -33,15 +34,17 @@ export function DatePickerSheet(props: DatePickerSheetProps): React.JSX.Element 
 
 function AndroidDialog({
   value,
+  minimumDate,
   maximumDate,
   onCancel,
   onSelect,
 }: DatePickerSheetProps): React.JSX.Element {
   return (
     <DateTimePicker
-      value={parseIsoDate(value) ?? FALLBACK_DATE}
+      value={parseIsoDate(value) ?? minimumDate ?? FALLBACK_DATE}
       mode="date"
       presentation="dialog"
+      minimumDate={minimumDate}
       maximumDate={maximumDate}
       accentColor={Colors.primary}
       positiveButton={{ label: 'Pilih' }}
@@ -55,6 +58,7 @@ function AndroidDialog({
 function IosSheet({
   visible,
   value,
+  minimumDate,
   maximumDate,
   onCancel,
   onSelect,
@@ -66,6 +70,7 @@ function IosSheet({
         {visible ? (
           <IosSheetBody
             value={value}
+            minimumDate={minimumDate}
             maximumDate={maximumDate}
             onCancel={onCancel}
             onSelect={onSelect}
@@ -78,11 +83,12 @@ function IosSheet({
 
 function IosSheetBody({
   value,
+  minimumDate,
   maximumDate,
   onCancel,
   onSelect,
 }: Omit<DatePickerSheetProps, 'visible'>): React.JSX.Element {
-  const [draft, setDraft] = useState<Date>(parseIsoDate(value) ?? FALLBACK_DATE);
+  const [draft, setDraft] = useState<Date>(parseIsoDate(value) ?? minimumDate ?? FALLBACK_DATE);
 
   return (
     <TouchableOpacity style={styles.sheet} activeOpacity={1}>
@@ -91,6 +97,7 @@ function IosSheetBody({
         value={draft}
         mode="date"
         display="inline"
+        minimumDate={minimumDate}
         maximumDate={maximumDate}
         accentColor={Colors.primary}
         style={styles.picker}

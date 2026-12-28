@@ -210,6 +210,7 @@ export function DateField({
   hint,
   value,
   placeholder = 'Pilih tanggal',
+  minimumDate,
   maximumDate,
   onChange,
 }: {
@@ -218,6 +219,7 @@ export function DateField({
   /** Tanggal terpilih, format `YYYY-MM-DD`. */
   value?: string | null;
   placeholder?: string;
+  minimumDate?: Date;
   maximumDate?: Date;
   onChange: (isoDate: string) => void;
 }): React.JSX.Element {
@@ -243,6 +245,7 @@ export function DateField({
       <DatePickerSheet
         visible={open}
         value={value}
+        minimumDate={minimumDate}
         maximumDate={maximumDate}
         onCancel={() => setOpen(false)}
         onSelect={(isoDate) => {

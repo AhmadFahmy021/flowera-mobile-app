@@ -6,6 +6,7 @@ import { Alert, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 
 import {
   Card,
+  DateField,
   Divider,
   EmptyState,
   ErrorBanner,
@@ -37,6 +38,8 @@ import type {
   CheckoutShippingInput,
   ShippingCost,
 } from '@/types/models';
+import { addDays, getBookingRange, todayInJakarta } from '@/utils/booking';
+import { formatIsoDate, parseIsoDate } from '@/utils/date';
 import { formatRupiah } from '@/utils/format';
 
 export default function CheckoutScreen(): React.JSX.Element {
@@ -46,6 +49,9 @@ export default function CheckoutScreen(): React.JSX.Element {
   const [showAddresses, setShowAddresses] = useState(false);
   const [selectedShipping, setSelectedShipping] = useState<Record<string, number>>({});
   const [note, setNote] = useState('');
+  const [wantsBooking, setWantsBooking] = useState(false);
+  const [bookingDate, setBookingDate] = useState('');
+  const [today] = useState(() => todayInJakarta());
   const [placing, setPlacing] = useState(false);
   const [result, setResult] = useState<CheckoutResult | null>(null);
 
@@ -93,12 +99,35 @@ export default function CheckoutScreen(): React.JSX.Element {
   const shippingTotal = shippingRows.reduce((sum, row) => sum + Number(row.cost?.cost ?? 0), 0);
   const grandTotal = (preview?.summary.estimated_total ?? 0) + shippingTotal;
 
+  // Tanggal paling cepat ikut lama kirim kurir yang sedang dipilih.
+  const bookingRange = preview?.booking
+    ? getBookingRange(
+        preview.booking,
+        shippingRows.map((row) => row.cost?.etd),
+        today
+      )
+    : null;
+  const isBooking = wantsBooking && bookingRange !== null;
+  let bookingError: string | null = null;
+  if (isBooking && !bookingDate) {
+    bookingError = 'Pilih tanggal booking dulu.';
+  } else if (isBooking && bookingDate < bookingRange.earliest) {
+    bookingError = `Kurir ini paling cepat tiba ${formatIsoDate(bookingRange.earliest)}. Ganti tanggal atau kurirnya.`;
+  } else if (isBooking && bookingDate > bookingRange.latest) {
+    bookingError = `Tanggal booking paling jauh ${formatIsoDate(bookingRange.latest)}.`;
+  }
+
   const currentAddress = addresses.find((item) => item.id === activeAddressId) ?? null;
 
   const handlePlaceOrder = async (): Promise<void> => {
     if (!activeAddressId || orderItems.length === 0) return;
     if (shippingRows.some((row) => !row.cost)) {
       Alert.alert('Kurir belum dipilih', 'Pilih layanan pengiriman untuk setiap toko.');
+      return;
+    }
+
+    if (bookingError) {
+      Alert.alert('Periksa tanggal booking', bookingError);
       return;
     }
 
@@ -118,6 +147,7 @@ export default function CheckoutScreen(): React.JSX.Element {
         orderItems,
         shipping,
         note: note.trim() || undefined,
+        deliveryDate: isBooking ? bookingDate : undefined,
       });
       clearCheckoutDraft();
       // Backend tidak mengosongkan keranjang setelah checkout.
@@ -160,6 +190,9 @@ export default function CheckoutScreen(): React.JSX.Element {
             <Text style={sharedStyles.muted}>
               Selesaikan pembayaran QRIS sebelum kedaluwarsa agar pesanan diproses.
             </Text>
+            {isBooking ? (
+              <Text style={sharedStyles.strong}>Booking untuk {formatIsoDate(bookingDate)}</Text>
+            ) : null}
             {qr ? <QrisCode url={qr} orderNumber={result.order_number} size={230} /> : null}
             <Pill label={result.payment.status} tone="warning" />
             <Text style={styles.total}>{formatRupiah(result.summary.total)}</Text>
@@ -325,6 +358,50 @@ export default function CheckoutScreen(): React.JSX.Element {
           );
         })}
 
+        {bookingRange ? (
+          <>
+            <SectionTitle title="Waktu Pengiriman" />
+            <Card style={sharedStyles.gap}>
+              <ScheduleOption
+                title="Kirim secepatnya"
+                detail="Dirangkai setelah penjual mengonfirmasi pesanan."
+                selected={!isBooking}
+                onSelect={() => setWantsBooking(false)}
+              />
+              <ScheduleOption
+                title="Booking tanggal"
+                detail={`Untuk acara tertentu, sampai ${formatIsoDate(bookingRange.latest)}.`}
+                selected={isBooking}
+                onSelect={() => setWantsBooking(true)}
+              />
+              {isBooking ? (
+                <>
+                  <DateField
+                    label="Target tiba"
+                    hint={`Paling cepat ${formatIsoDate(bookingRange.earliest)} dengan kurir ini.`}
+                    value={bookingDate}
+                    minimumDate={parseIsoDate(bookingRange.earliest) ?? undefined}
+                    maximumDate={parseIsoDate(bookingRange.latest) ?? undefined}
+                    onChange={setBookingDate}
+                  />
+                  {bookingError ? (
+                    bookingDate ? <Text style={styles.bookingError}>{bookingError}</Text> : null
+                  ) : (
+                    <Text style={sharedStyles.body}>
+                      Mulai dirangkai {formatIsoDate(addDays(bookingDate, -bookingRange.leadDays))}{' '}
+                      supaya bunganya segar.
+                    </Text>
+                  )}
+                  <Text style={sharedStyles.muted}>
+                    Booking dibayar lunas sekarang dan tidak bisa dibatalkan lewat aplikasi. Tanggal
+                    tiba adalah target karena pengiriman memakai kurir.
+                  </Text>
+                </>
+              ) : null}
+            </Card>
+          </>
+        ) : null}
+
         <Field
           label="Catatan untuk penjual (opsional)"
           value={note}
@@ -353,6 +430,37 @@ export default function CheckoutScreen(): React.JSX.Element {
         </Card>
       </PageScroll>
     </View>
+  );
+}
+
+function ScheduleOption({
+  title,
+  detail,
+  selected,
+  onSelect,
+}: {
+  title: string;
+  detail: string;
+  selected: boolean;
+  onSelect: () => void;
+}): React.JSX.Element {
+  return (
+    <TouchableOpacity
+      style={[styles.shippingOption, selected ? styles.shippingOptionActive : null]}
+      onPress={onSelect}
+      activeOpacity={0.8}
+      accessibilityRole="radio"
+      accessibilityState={{ checked: selected }}>
+      <View style={styles.shippingText}>
+        <Text style={styles.shippingName}>{title}</Text>
+        <Text style={sharedStyles.muted}>{detail}</Text>
+      </View>
+      <MaterialIcons
+        name={selected ? 'radio-button-checked' : 'radio-button-unchecked'}
+        size={18}
+        color={selected ? Colors.primary : Colors.outline}
+      />
+    </TouchableOpacity>
   );
 }
 
@@ -418,6 +526,7 @@ function SummaryRow({
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: Colors.background },
   addressList: { gap: 8 },
+  bookingError: { fontFamily: Fonts.bodyMedium, fontSize: 12, color: Colors.error },
   addressOption: {
     flexDirection: 'row',
     gap: 8,

@@ -51,6 +51,8 @@ export async function placeOrder(input: {
   orderItems: CheckoutItemInput[];
   shipping: CheckoutShippingInput[];
   note?: string;
+  /** Booking: tanggal tiba `YYYY-MM-DD`. */
+  deliveryDate?: string;
 }): Promise<CheckoutResult> {
   const response = await apiRequest<DataResponse<CheckoutResult>>('/user/order/checkout', {
     method: 'POST',
@@ -64,6 +66,7 @@ export async function placeOrder(input: {
       // Satu-satunya metode yang didukung backend saat ini.
       paymentMethod: 'QRIS',
       note: input.note,
+      delivery_date: input.deliveryDate,
     },
   });
   return response.data;

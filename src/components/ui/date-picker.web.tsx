@@ -13,6 +13,7 @@ export interface DatePickerSheetProps {
   visible: boolean;
   /** Tanggal terpilih, format `YYYY-MM-DD`. */
   value?: string | null;
+  minimumDate?: Date;
   maximumDate?: Date;
   onCancel: () => void;
   onSelect: (isoDate: string) => void;
@@ -44,6 +45,7 @@ const monthFormatter = new Intl.DateTimeFormat('id-ID', { month: 'long', year: '
 export function DatePickerSheet({
   visible,
   value,
+  minimumDate,
   maximumDate,
   onCancel,
   onSelect,
@@ -54,6 +56,7 @@ export function DatePickerSheet({
         {visible ? (
           <Calendar
             value={value}
+            minimumDate={minimumDate}
             maximumDate={maximumDate}
             onCancel={onCancel}
             onSelect={onSelect}
@@ -66,19 +69,22 @@ export function DatePickerSheet({
 
 function Calendar({
   value,
+  minimumDate,
   maximumDate,
   onCancel,
   onSelect,
 }: Omit<DatePickerSheetProps, 'visible'>): React.JSX.Element {
   const selected = parseIsoDate(value);
   const [month, setMonth] = useState<Date>(() => {
-    const base = selected ?? FALLBACK_DATE;
+    const base = selected ?? minimumDate ?? FALLBACK_DATE;
     return new Date(base.getFullYear(), base.getMonth(), 1);
   });
   const cells = buildMonth(month);
   const selectedIso = selected ? toIsoDate(selected) : '';
   const todayIso = toIsoDate(new Date());
   const maxIso = maximumDate ? toIsoDate(maximumDate) : '';
+  const minIso = minimumDate ? toIsoDate(minimumDate) : '';
+  const previousDisabled = minIso !== '' && toIsoDate(month) <= minIso;
   const nextDisabled =
     maxIso !== '' &&
     toIsoDate(new Date(month.getFullYear(), month.getMonth() + 1, 1)) > maxIso;
@@ -92,7 +98,11 @@ function Calendar({
       <Text style={styles.title}>Pilih tanggal</Text>
 
       <View style={styles.monthRow}>
-        <TouchableOpacity style={styles.navButton} onPress={() => shift(-1)} activeOpacity={0.7}>
+        <TouchableOpacity
+          style={[styles.navButton, previousDisabled ? styles.navDisabled : null]}
+          disabled={previousDisabled}
+          onPress={() => shift(-1)}
+          activeOpacity={0.7}>
           <Text style={styles.navLabel}>‹</Text>
         </TouchableOpacity>
         <Text style={styles.monthLabel}>{monthFormatter.format(month)}</Text>
@@ -117,7 +127,7 @@ function Calendar({
         {cells.map((day, index) => {
           if (!day) return <View key={`blank-${index}`} style={styles.cell} />;
           const iso = toIsoDate(day);
-          const disabled = maxIso !== '' && iso > maxIso;
+          const disabled = (minIso !== '' && iso < minIso) || (maxIso !== '' && iso > maxIso);
           const active = iso === selectedIso;
           const isToday = iso === todayIso;
           return (

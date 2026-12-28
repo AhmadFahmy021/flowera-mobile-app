@@ -3,6 +3,7 @@ import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import React, { useCallback, useState } from 'react';
 import { Alert, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 
+import { BookingCard } from '@/components/booking-info';
 import {
   Card,
   ErrorBanner,
@@ -78,6 +79,8 @@ export default function AdminOrderDetailScreen(): React.JSX.Element {
                 Dibuat {new Date(order.createdAt).toLocaleString('id-ID')}
               </Text>
             </Card>
+
+            <BookingCard order={order} />
 
             <SectionTitle title="Item" />
             {(order.order_item ?? []).map((item) => (

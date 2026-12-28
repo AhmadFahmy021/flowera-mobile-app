@@ -4,6 +4,7 @@ import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Alert, StyleSheet, Text, View } from 'react-native';
 
+import { BookingCard } from '@/components/booking-info';
 import {
   Card,
   Divider,
@@ -235,6 +236,8 @@ export default function OrderDetailScreen(): React.JSX.Element {
                 </View>
               ) : null}
             </Card>
+
+            <BookingCard order={order} />
 
             {order.status === 'UNPAID' ? (
               <Card style={styles.paymentCard}>

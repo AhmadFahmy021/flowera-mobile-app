@@ -42,6 +42,21 @@ Kalau `EXPO_PUBLIC_API_URL` berisi URL publik (mis. tunnel
 
 `EXPO_PUBLIC_FILE_URL` mengatur origin gambar upload; default-nya origin API.
 
+## Booking (pesan untuk tanggal tertentu)
+
+Di checkout pembeli bisa memilih **Booking tanggal**. Pesanannya tetap pesanan
+biasa yang dibayar lunas lewat QRIS, hanya ditambah target tanggal tiba.
+
+- Paling cepat: hari ini + lama kirim kurir + 2 hari merangkai. Paling jauh 90
+  hari. Aturannya di backend (`src/common/helpers/booking.helper.ts`); aplikasi
+  memakai `src/utils/booking.ts` supaya kalender hanya menawarkan tanggal valid.
+- Penjual bisa langsung mengonfirmasi, tetapi "Mulai Kerjakan" baru aktif di
+  hari mulai merangkai. Backend juga menolak kalau terlalu awal.
+- Di hari itu penjual dan pembeli menerima push pengingat, dicek tiap jam pukul
+  08.00-20.00 WIB (`src/booking/booking-reminder.scheduler.ts` di backend).
+- Pilihan booking hanya muncul bila backend sudah mendukungnya. Setup backend:
+  `pnpm migration:run` (kolom baru di tabel `ORDER`), lalu restart API.
+
 ## Push notification status pesanan
 
 Pembeli dan penjual menerima push notification setiap status pesanan berubah

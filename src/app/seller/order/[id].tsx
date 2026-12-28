@@ -4,6 +4,7 @@ import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import React, { useCallback, useState } from 'react';
 import { Alert, StyleSheet, Text, View } from 'react-native';
 
+import { BookingCard } from '@/components/booking-info';
 import {
   Card,
   ErrorBanner,
@@ -27,6 +28,8 @@ import {
 } from '@/data/seller';
 import { useAsyncData } from '@/hooks/use-async-data';
 import { useOrderPush } from '@/hooks/use-order-push';
+import { isBookingScheduled } from '@/utils/booking';
+import { formatIsoDate } from '@/utils/date';
 import { formatRupiah } from '@/utils/format';
 
 const NEXT_STATUS: Record<string, { next: string; label: string; icon: keyof typeof MaterialIcons.glyphMap }> = {
@@ -89,6 +92,9 @@ export default function SellerOrderDetailScreen(): React.JSX.Element {
   };
 
   const nextAction = order ? NEXT_STATUS[order.status] : undefined;
+  // Booking boleh langsung dikonfirmasi, tetapi baru dirangkai di jadwalnya.
+  const waitingForSchedule =
+    order !== null && nextAction?.next === 'PROSES_PENGERJAAN' && isBookingScheduled(order);
 
   return (
     <View style={styles.screen}>
@@ -134,6 +140,8 @@ export default function SellerOrderDetailScreen(): React.JSX.Element {
               ) : null}
               {order.note ? <Text style={styles.note}>Catatan pembeli: {order.note}</Text> : null}
             </Card>
+
+            <BookingCard order={order} />
 
             <SectionTitle title="Item Pesanan" />
             {(order.order_item ?? []).map((item) => {
@@ -226,8 +234,16 @@ export default function SellerOrderDetailScreen(): React.JSX.Element {
                 label={nextAction.label}
                 icon={nextAction.icon}
                 loading={busy}
+                disabled={waitingForSchedule}
                 onPress={() => void moveTo(nextAction.next, nextAction.label)}
               />
+            ) : null}
+
+            {waitingForSchedule ? (
+              <Text style={[sharedStyles.muted, styles.center]}>
+                Bisa dikerjakan mulai {formatIsoDate(order.workStartDate)}. Kamu akan diingatkan
+                lewat notifikasi.
+              </Text>
             ) : null}
 
             {!nextAction && order.status !== 'PROSES_PENGERJAAN' ? (

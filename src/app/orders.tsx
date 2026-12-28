@@ -4,6 +4,7 @@ import { router, useFocusEffect } from 'expo-router';
 import React, { useCallback, useMemo, useState } from 'react';
 import { RefreshControl, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 
+import { BookingTag } from '@/components/booking-info';
 import {
   Card,
   EmptyState,
@@ -138,6 +139,7 @@ function OrderCard({ order }: { order: OrderRecord }): React.JSX.Element {
           </View>
           <Pill label={getOrderStatusLabel(order.status)} tone={statusTone(order.status)} />
         </View>
+        <BookingTag order={order} />
         <View style={styles.orderBody}>
           {firstImage ? (
             <Image source={{ uri: firstImage }} style={styles.thumb} contentFit="cover" />

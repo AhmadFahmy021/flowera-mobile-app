@@ -35,6 +35,7 @@ Tangkapan layar memakai data contoh.
 |---|---|---|
 | Pembeli | `pembeli.demo@flowera.id` | `12345678` |
 | Penjual | `penjual.demo@flowera.id` | `12345678` |
+| Admin | `admin.demo@flowera.id` | `12345678` |
 
 Beranda dan detail produk bisa dibuka tanpa login.
 

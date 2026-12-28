@@ -23,7 +23,7 @@ import { useNotificationObserver } from '@/hooks/use-notification-observer';
 SplashScreen.preventAutoHideAsync();
 
 function RootNavigator({ fontsReady }: { fontsReady: boolean }): React.JSX.Element | null {
-  const { isAuthenticated, loading } = useAuth();
+  const { isAuthenticated, isAdmin, canManageStore, loading } = useAuth();
   const ready = fontsReady && !loading;
 
   // Terima push + buka layar pesanan saat notifikasi di-tap.
@@ -65,22 +65,26 @@ function RootNavigator({ fontsReady }: { fontsReady: boolean }): React.JSX.Eleme
         <Stack.Screen name="addresses" />
         <Stack.Screen name="address/[id]" />
 
-        <Stack.Screen name="seller/index" />
-        <Stack.Screen name="seller/store" />
-        <Stack.Screen name="seller/products" />
-        <Stack.Screen name="seller/product/[id]" />
-        <Stack.Screen name="seller/orders" />
-        <Stack.Screen name="seller/order/[id]" />
+        <Stack.Protected guard={canManageStore}>
+          <Stack.Screen name="seller/index" />
+          <Stack.Screen name="seller/store" />
+          <Stack.Screen name="seller/products" />
+          <Stack.Screen name="seller/product/[id]" />
+          <Stack.Screen name="seller/orders" />
+          <Stack.Screen name="seller/order/[id]" />
+        </Stack.Protected>
 
-        <Stack.Screen name="admin/index" />
-        <Stack.Screen name="admin/users" />
-        <Stack.Screen name="admin/user/[id]" />
-        <Stack.Screen name="admin/sellers" />
-        <Stack.Screen name="admin/seller/[id]" />
-        <Stack.Screen name="admin/categories" />
-        <Stack.Screen name="admin/subcategories" />
-        <Stack.Screen name="admin/orders" />
-        <Stack.Screen name="admin/order/[id]" />
+        <Stack.Protected guard={isAdmin}>
+          <Stack.Screen name="admin/index" />
+          <Stack.Screen name="admin/users" />
+          <Stack.Screen name="admin/user/[id]" />
+          <Stack.Screen name="admin/sellers" />
+          <Stack.Screen name="admin/seller/[id]" />
+          <Stack.Screen name="admin/categories" />
+          <Stack.Screen name="admin/subcategories" />
+          <Stack.Screen name="admin/orders" />
+          <Stack.Screen name="admin/order/[id]" />
+        </Stack.Protected>
       </Stack.Protected>
     </Stack>
   );

@@ -10,7 +10,7 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-
+import { sendLocalNotification } from '@/lib/local-notifications';
 import FormField from '@/components/auth/form-field';
 import PasswordStrength from '@/components/auth/password-strength';
 import PrimaryButton from '@/components/auth/primary-button';
@@ -77,6 +77,7 @@ export default function RegisterScreen(): React.JSX.Element {
 
     setFormError(null);
     setSubmitting(true);
+    
     try {
       const { needsEmailConfirmation } = await signUp({
         name,
@@ -93,6 +94,11 @@ export default function RegisterScreen(): React.JSX.Element {
       }
 
       // Sesi langsung terbentuk, guard akan mengarahkan ke halaman utama.
+      void sendLocalNotification({
+        title: 'Akun berhasil dibuat',
+        body: `Selamat datang di Flowera, ${name.trim()}!`,
+      });
+
       router.replace('/home');
     } catch (e) {
       setFormError(e instanceof Error ? e.message : 'Registrasi gagal');

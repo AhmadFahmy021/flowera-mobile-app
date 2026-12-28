@@ -1,5 +1,4 @@
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
-import * as Device from 'expo-device';
 import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
 import { router, useFocusEffect } from 'expo-router';
@@ -30,7 +29,7 @@ type MenuItem = {
 };
 
 export default function ProfileScreen(): React.JSX.Element {
-  const { user, profile, roles, signOut, updateAvatar } = useAuth();
+  const { user, profile, roles, isAdmin, canManageStore, signOut, updateAvatar } = useAuth();
   const [signingOut, setSigningOut] = useState(false);
   const [uploadingAvatar, setUploadingAvatar] = useState(false);
 
@@ -46,8 +45,6 @@ export default function ProfileScreen(): React.JSX.Element {
     }, [reload])
   );
 
-  const isSeller = roles.includes('seller') || roles.includes('admin');
-  const isAdmin = roles.includes('admin');
   const avatar = resolveAssetUrl(profile?.avatar_url ?? user?.avatar ?? null);
   const phone = detail?.no_hp ?? profile?.phone_number ?? null;
   const birthDate = formatIsoDate(detail?.birth_date);
@@ -61,7 +58,7 @@ export default function ProfileScreen(): React.JSX.Element {
     { icon: 'lock-outline', label: 'Ubah Password', description: 'Amankan akun kamu', route: '/password' },
   ];
 
-  if (isSeller) {
+  if (canManageStore) {
     menu.push({
       icon: 'storefront',
       label: 'Toko Saya',
@@ -207,13 +204,6 @@ export default function ProfileScreen(): React.JSX.Element {
           </Card>
         ) : null}
 
-        <Card style={sharedStyles.gap}>
-          <Text style={styles.sectionTitle}>Tentang Perangkat</Text>
-          <InfoRow icon="smartphone" label="Perangkat" value={[Device.manufacturer, Device.modelName].filter(Boolean).join(' ') || 'Tidak diketahui'} />
-          <InfoRow icon="memory" label="Sistem Operasi" value={[Device.osName, Device.osVersion].filter(Boolean).join(' ') || 'Tidak diketahui'} />
-          <InfoRow icon="devices" label="Tipe" value={Device.isDevice ? 'Perangkat fisik' : 'Emulator / simulator'} />
-        </Card>
-
         <View style={styles.menu}>
           {menu.map((item) => (
             <TouchableOpacity
@@ -289,7 +279,6 @@ const styles = StyleSheet.create({
   identityText: { flex: 1, gap: 3 },
   name: { fontFamily: Fonts.headlineMedium, fontSize: 20, color: Colors.onSurface },
   roleRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 2 },
-  sectionTitle: { fontFamily: Fonts.bodySemiBold, fontSize: 13, color: Colors.onSurface },
   menu: { gap: 8 },
   menuItem: {
     flexDirection: 'row',

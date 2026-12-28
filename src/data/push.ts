@@ -8,23 +8,6 @@ interface MessageResponse {
   message?: string;
 }
 
-export interface PushTicketResult {
-  token: string;
-  ticket: {
-    status: 'ok' | 'error';
-    id?: string;
-    message?: string;
-    details?: { error?: string };
-  };
-}
-
-export interface PushTestResult {
-  message: string;
-  sent: number;
-  failed: number;
-  tickets: PushTicketResult[];
-}
-
 /** Token yang terakhir berhasil didaftarkan sesi ini — dilepas saat logout. */
 let registeredToken: string | null = null;
 
@@ -55,12 +38,4 @@ export async function removeRegisteredPushToken(): Promise<void> {
     apiRequest<MessageResponse>('/user/push-token', { method: 'DELETE', body: { token } }),
     new Promise<void>((resolve) => setTimeout(resolve, 4000)),
   ]);
-}
-
-export async function sendTestPush(): Promise<PushTestResult> {
-  const response = await apiRequest<{
-    message?: string;
-    data: Omit<PushTestResult, 'message'>;
-  }>('/user/push-token/test', { method: 'POST' });
-  return { message: response.message ?? '', ...response.data };
 }

@@ -39,6 +39,10 @@ interface AuthContextValue {
   profile: Profile | null;
   roles: string[];
   isAuthenticated: boolean;
+  /** Boleh membuka layar `/admin`. */
+  isAdmin: boolean;
+  /** Boleh membuka layar `/seller`; admin ikut diizinkan. */
+  canManageStore: boolean;
   /** True while the stored session is being restored. */
   loading: boolean;
   signIn: (email: string, password: string) => Promise<void>;
@@ -57,6 +61,10 @@ function roleFromRoles(roles: string[]): ProfileRole {
   if (roles.includes('admin')) return 'admin';
   if (roles.includes('seller')) return 'seller';
   return 'customer';
+}
+
+function hasRole(user: AuthUser | null, role: string): boolean {
+  return user?.roles.includes(role) ?? false;
 }
 
 /** Profil dibentuk dari respons `/auth/me`; backend pemilik datanya. */
@@ -203,6 +211,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }): React
       profile: user ? toProfile(user) : null,
       roles: user?.roles ?? [],
       isAuthenticated: user !== null,
+      isAdmin: hasRole(user, 'admin'),
+      canManageStore: hasRole(user, 'seller') || hasRole(user, 'admin'),
       loading,
       signIn,
       signUp,

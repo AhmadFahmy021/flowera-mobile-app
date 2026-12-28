@@ -47,8 +47,8 @@ Kalau `EXPO_PUBLIC_API_URL` berisi URL publik (mis. tunnel
 Pembeli dan penjual menerima push notification setiap status pesanan berubah
 (dibayar, dikonfirmasi penjual, dikerjakan, foto hasil siap dicek, revisi,
 dikirim, diterima). Tap notifikasi membuka detail pesanan (`/order/<id>` untuk
-pembeli, `/seller/order/<id>` untuk penjual). Status token dan tombol
-"Kirim Notifikasi Uji" ada di **Profil → Notifikasi**.
+pembeli, `/seller/order/<id>` untuk penjual). Status izin notifikasi
+ada di **Profil → Notifikasi**.
 
 - Kode aplikasi: `src/lib/push-notifications.ts` (izin, channel `orders`,
   Expo push token), `src/contexts/push-context.tsx` (daftar token ke backend
@@ -72,9 +72,8 @@ development build. Setup sekali:
    APK-nya, lalu `npx expo start` dan buka lewat development build.
 5. Backend: `pnpm migration:run` (membuat tabel `PUSH_TOKEN`), lalu restart API.
 
-Uji manual: salin Expo push token dari **Profil → Notifikasi** ke
-<https://expo.dev/notifications>, dengan `channelId` `orders` dan data
-`{"url": "/orders"}`.
+Cara mencoba: masuk sebagai pembeli di perangkat, lalu ubah status pesanannya
+dari akun penjual. Notifikasi lokal muncul setelah akun baru berhasil dibuat.
 
 ## Get a fresh project
 

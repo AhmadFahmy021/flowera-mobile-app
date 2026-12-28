@@ -119,7 +119,14 @@ export function CartProvider({ children }: { children: React.ReactNode }): React
   }, [userId, run]);
 
   const addItem = useCallback(
-    (input: AddCartItemInput): Promise<void> => run(() => addCartItem(input)),
+    (input: AddCartItemInput): Promise<void> => {
+      // Sesi bisa berakhir sebelum ketukan diproses; tanpa ini `run` selesai
+      // diam-diam dan layar mengira produk sudah masuk keranjang.
+      if (activeUser.current === null) {
+        return Promise.reject(new Error('Silakan masuk dulu untuk menambah ke keranjang.'));
+      }
+      return run(() => addCartItem(input));
+    },
     [run]
   );
 

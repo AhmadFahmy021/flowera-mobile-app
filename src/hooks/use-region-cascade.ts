@@ -86,6 +86,8 @@ export function useRegionCascade(
   loading: Partial<Record<keyof Lists, boolean>>;
   error: string | null;
   villageId: string | null;
+  /** Nama kecamatan terisi tetapi tidak ada di daftar, jadi kelurahan terkunci. */
+  districtUnknown: boolean;
   selectProvince: (option: RegionOption) => void;
   selectCity: (option: RegionOption) => void;
   selectDistrict: (option: RegionOption) => void;
@@ -200,6 +202,7 @@ export function useRegionCascade(
     },
     error: state.error,
     villageId,
+    districtUnknown: Boolean(names.district_name?.trim()) && districts.length > 0 && !districtId,
     selectProvince: (option) => {
       setState((current) => ({ ...current, error: null }));
       onChange({

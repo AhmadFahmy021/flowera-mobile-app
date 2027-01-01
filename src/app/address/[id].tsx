@@ -23,9 +23,9 @@ import {
   currentPointOrNull,
   locatedAddressPatch,
   locateAddress,
-  LocationError,
   resolveCoordinates,
   type Coordinates,
+  type LocatedAddress,
 } from '@/data/location';
 import { resolveRegions } from '@/data/regions';
 import { useRegionCascade } from '@/hooks/use-region-cascade';
@@ -85,8 +85,9 @@ export default function AddressFormScreen(): React.JSX.Element {
     ...draft,
   };
 
+  // Id kelurahan lama tidak berlaku lagi begitu salah satu wilayah diganti.
   const regions = useRegionCascade(form, (patch) =>
-    setDraft((current) => ({ ...current, ...patch }))
+    setDraft((current) => ({ ...current, ...patch, subdistrict_id: '' }))
   );
 
   const set = (key: keyof AddressInput) => (value: string) =>
@@ -173,28 +174,32 @@ export default function AddressFormScreen(): React.JSX.Element {
    * tidak pernah menampilkan campuran dua sumber (mis. kota dari peta dan
    * kelurahan dari pencarian lama).
    */
-  const applyPoint = async (point: Coordinates): Promise<void> => {
-    const located = await resolveCoordinates(point);
+  const applyLocated = (located: LocatedAddress): void => {
     setDraft((current) => ({ ...current, ...locatedAddressPatch(located) }));
-    setLastPoint(point);
+    setLastPoint(located.coordinates);
     setResults([]);
     setQuery('');
 
-    const { regions } = located;
-    const filled = [
-      regions.province_name,
-      regions.city_name,
-      regions.district_name,
-      regions.subdistrict_name,
-    ].filter(Boolean);
+    const { province_name, city_name, district_name, subdistrict_name } = located.regions;
+    const levels = [
+      { label: 'provinsi', name: province_name },
+      { label: 'kota/kabupaten', name: city_name },
+      { label: 'kecamatan', name: district_name },
+      { label: 'kelurahan/desa', name: subdistrict_name },
+    ];
+    const filled = levels.filter((level) => level.name).map((level) => level.name);
+    const missing = levels.filter((level) => !level.name).map((level) => level.label);
 
     Alert.alert(
       'Alamat terisi',
-      filled.length > 0
-        ? [located.address, filled.join(' / '), located.zipCode ? `Kode pos ${located.zipCode}` : null]
-            .filter(Boolean)
-            .join('\n')
-        : `${located.address}\nWilayah tidak dikenali. Pilih provinsi sampai kelurahan secara manual.`
+      [
+        located.address,
+        filled.join(' / '),
+        located.zipCode ? `Kode pos ${located.zipCode}` : '',
+        missing.length > 0 ? `Belum dikenali, pilih manual: ${missing.join(', ')}.` : '',
+      ]
+        .filter(Boolean)
+        .join('\n')
     );
   };
 
@@ -202,34 +207,11 @@ export default function AddressFormScreen(): React.JSX.Element {
   const fillFromCurrentLocation = async (): Promise<void> => {
     setBusy('Mengambil lokasi...');
     try {
-      const located = await locateAddress();
-      setDraft((current) => ({ ...current, ...locatedAddressPatch(located) }));
-      setLastPoint(located.coordinates);
-      setResults([]);
-      setQuery('');
-
-      const { regions } = located;
-      const filled = [
-        regions.province_name,
-        regions.city_name,
-        regions.district_name,
-        regions.subdistrict_name,
-      ].filter(Boolean);
-
-      Alert.alert(
-        'Alamat terisi',
-        filled.length > 0
-          ? [located.address, filled.join(' / '), located.zipCode ? `Kode pos ${located.zipCode}` : null]
-              .filter(Boolean)
-              .join('\n')
-          : `${located.address}\nWilayah tidak dikenali. Pilih provinsi sampai kelurahan secara manual.`
-      );
+      applyLocated(await locateAddress());
     } catch (caught) {
       Alert.alert(
         'Lokasi gagal dipakai',
-        caught instanceof LocationError || caught instanceof Error
-          ? caught.message
-          : 'Coba lagi.'
+        caught instanceof Error ? caught.message : 'Coba lagi.'
       );
     } finally {
       setBusy(null);
@@ -263,7 +245,7 @@ export default function AddressFormScreen(): React.JSX.Element {
     setMapOpen(false);
     setBusy('Mengisi alamat...');
     try {
-      await applyPoint(point);
+      applyLocated(await resolveCoordinates(point));
     } catch (caught) {
       Alert.alert(
         'Alamat gagal diisi',
@@ -400,6 +382,11 @@ export default function AddressFormScreen(): React.JSX.Element {
           />
           <SelectField
             label="Kecamatan"
+            hint={
+              regions.districtUnknown
+                ? `"${form.district_name}" tidak ada di daftar kecamatan. Pilih ulang supaya kelurahan/desa bisa dipilih.`
+                : undefined
+            }
             value={form.district_name}
             options={regions.districts}
             loading={regions.loading.districts}

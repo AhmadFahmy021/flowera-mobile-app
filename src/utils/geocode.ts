@@ -106,12 +106,6 @@ export function parseNominatimReverse(payload: NominatimReverseResponse): GeoAdd
 
   const city = clean(address.city) ?? clean(address.town) ?? clean(address.county);
   const town = clean(address.town);
-  const district =
-    clean(address.district) ??
-    clean(address.city_district) ??
-    clean(address.municipality) ??
-    (town && town !== city ? town : undefined) ??
-    districtBeforeCity(displayName, city);
   const village = firstPlace([
     address.village,
     address.hamlet,
@@ -119,6 +113,17 @@ export function parseNominatimReverse(payload: NominatimReverseResponse): GeoAdd
     address.neighbourhood,
     address.quarter,
   ]);
+  const taggedDistrict =
+    clean(address.district) ??
+    clean(address.city_district) ??
+    clean(address.municipality) ??
+    (town && town !== city ? town : undefined);
+  // Di banyak kabupaten kecamatan tidak disebut sama sekali, sehingga segmen
+  // sebelum nama kota adalah desanya ("Tegalgondo, Kabupaten Malang"). Tebakan
+  // itu dibuang; `resolveRegions` mencari kecamatannya dari nama desa.
+  const guessedDistrict = districtBeforeCity(displayName, city);
+  const district =
+    taggedDistrict ?? (guessedDistrict !== village ? guessedDistrict : undefined);
 
   const houseNumber = clean(address.house_number);
   const road = clean(address.road);

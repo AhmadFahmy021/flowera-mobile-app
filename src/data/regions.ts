@@ -113,6 +113,40 @@ function bestOption(
   return rankOptions(options, name)[0];
 }
 
+/** Permintaan kelurahan yang berjalan bersamaan saat mencari satu kabupaten. */
+const VILLAGE_BATCH_SIZE = 8;
+
+interface VillageMatch {
+  district: RegionOption;
+  village: RegionOption;
+}
+
+/**
+ * Mencari kecamatan dari nama kelurahan di satu kota.
+ *
+ * Semua kecamatan diperiksa karena satu kabupaten bisa punya beberapa desa
+ * bernama sama; kalau begitu hasilnya `null` supaya pengguna memilih sendiri,
+ * bukan mendapat kecamatan yang salah.
+ */
+async function findVillageInCity(
+  districts: RegionOption[],
+  name: string
+): Promise<VillageMatch | null> {
+  const matches: VillageMatch[] = [];
+
+  for (let start = 0; start < districts.length; start += VILLAGE_BATCH_SIZE) {
+    const batch = districts.slice(start, start + VILLAGE_BATCH_SIZE);
+    const lists = await Promise.all(batch.map((district) => getVillages(district.id)));
+    lists.forEach((villages, index) => {
+      const village = bestOption(villages, name);
+      if (village) matches.push({ district: batch[index], village });
+    });
+    if (matches.length > 1) return null;
+  }
+
+  return matches[0] ?? null;
+}
+
 /** Batas kandidat kota yang diperiksa; cukup untuk nama yang benar-benar ambigu. */
 const MAX_CITY_CANDIDATES = 4;
 
@@ -129,6 +163,9 @@ const MAX_CITY_CANDIDATES = 4;
  * Kabupaten Bandung maupun Kota Bandung, dan keduanya sama-sama cocok secara
  * nama. Kandidat kota diperiksa lewat kecamatan/kelurahannya, jadi yang dipilih
  * adalah kota yang benar-benar berisi wilayah yang dimaksud.
+ *
+ * Kalau kecamatannya tidak disebut atau tidak dikenali, kecamatan dicari dari
+ * nama kelurahan. Bila tetap tidak ketemu, field itu dibiarkan kosong.
  */
 export async function resolveRegions(query: RegionQuery): Promise<ResolvedRegions> {
   const province = bestOption(await getProvinces(), query.province);
@@ -163,25 +200,23 @@ export async function resolveRegions(query: RegionQuery): Promise<ResolvedRegion
     fallback ??= candidate;
   }
 
-  return fallback ?? { province_name: province.name, city_name: cities[0].name };
-}
+  if (fallback) return fallback;
 
-/**
- * Nama kanonik bila wilayahnya dikenali, nama mentah geocoder bila tidak.
- *
- * Field yang tidak dikenali tetap diisi supaya pengguna melihat wilayah yang
- * sebenarnya (dan bisa memperbaikinya), bukan form kosong tanpa petunjuk.
- */
-export function mergeRegionNames(
-  resolved: ResolvedRegions,
-  raw: RegionQuery
-): ResolvedRegions {
-  return {
-    province_name: resolved.province_name ?? raw.province,
-    city_name: resolved.city_name ?? raw.city,
-    district_name: resolved.district_name ?? raw.district,
-    subdistrict_name: resolved.subdistrict_name ?? raw.village,
-    subdistrict_id: resolved.subdistrict_id,
-  };
-}
+  const village = query.village?.trim();
+  const city = cities[0];
+  const cityOnly: ResolvedRegions = { province_name: province.name, city_name: city.name };
+  if (!village) return cityOnly;
 
+  const districts = await getDistricts(city.id);
+  // Gagal mencari kelurahan tidak boleh menghapus provinsi dan kota yang sudah cocok.
+  const match = await findVillageInCity(districts, village).catch(() => null);
+  if (match) {
+    return {
+      ...cityOnly,
+      district_name: match.district.name,
+      subdistrict_name: match.village.name,
+      subdistrict_id: match.village.id,
+    };
+  }
+  return cityOnly;
+}

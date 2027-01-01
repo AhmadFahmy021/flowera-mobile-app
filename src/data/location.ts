@@ -1,7 +1,7 @@
 import * as Location from 'expo-location';
 
 import { searchDestinations } from '@/data/account';
-import { mergeRegionNames, resolveRegions, type ResolvedRegions } from '@/data/regions';
+import { resolveRegions, type ResolvedRegions } from '@/data/regions';
 import type { AddressInput } from '@/types/models';
 import { pickDestination, searchQueryFor } from '@/utils/destination-match';
 import { addressLine, parseNominatimReverse, type GeoAddress } from '@/utils/geocode';
@@ -29,7 +29,7 @@ export interface LocatedAddress {
   address: string;
   /** Komponen wilayah mentah dari geocoder, untuk pesan ke pengguna. */
   geo: GeoAddress;
-  /** Nama wilayah bentuk final: kanonik bila dikenali, nama mentah bila tidak. */
+  /** Nama wilayah kanonik; tingkat yang tidak dikenali dibiarkan kosong. */
   regions: ResolvedRegions;
   /** Kode pos yang bisa dipakai menghitung ongkir; kosong bila tidak diketahui. */
   zipCode: string;
@@ -164,6 +164,9 @@ async function courierPostalCode(geo: GeoAddress): Promise<string | null> {
  * menampilkan opsi yang namanya sama dengan isi form. Karena itu nama dicocokkan
  * ke daftar wilayah lebih dulu, sekaligus mengambil `subdistrict_id` dari ruang
  * id yang sama dengan pilihan manual.
+ *
+ * Tingkat yang tidak dikenali dikosongkan, bukan diisi nama mentah: nama yang
+ * tidak ada di daftar membuat dropdown di bawahnya terkunci tanpa penjelasan.
  */
 export async function resolveCoordinates(coordinates: Coordinates): Promise<LocatedAddress> {
   const geo = await reverseGeocode(coordinates.latitude, coordinates.longitude);
@@ -174,7 +177,16 @@ export async function resolveCoordinates(coordinates: Coordinates): Promise<Loca
       city: geo.city,
       district: geo.district,
       village: geo.village,
-    }).catch((): ResolvedRegions => ({})),
+    }).catch(
+      // Daftar wilayah tidak bisa dimuat, jadi nama dari peta lebih berguna
+      // daripada form kosong yang tidak bisa diisi.
+      (): ResolvedRegions => ({
+        province_name: geo.province,
+        city_name: geo.city,
+        district_name: geo.district,
+        subdistrict_name: geo.village,
+      })
+    ),
     geo.postalCode ? Promise.resolve(null) : courierPostalCode(geo),
   ]);
 
@@ -182,12 +194,7 @@ export async function resolveCoordinates(coordinates: Coordinates): Promise<Loca
     address: addressLine(geo),
     geo,
     coordinates,
-    regions: mergeRegionNames(resolved, {
-      province: geo.province,
-      city: geo.city,
-      district: geo.district,
-      village: geo.village,
-    }),
+    regions: resolved,
     zipCode: geo.postalCode ?? courierZip ?? '',
   };
 }

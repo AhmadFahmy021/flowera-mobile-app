@@ -1,5 +1,6 @@
 import React from 'react';
 import { Modal, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { WebView } from 'react-native-webview';
 
 import { Colors } from '@/constants/theme';
@@ -32,9 +33,11 @@ export function MapPicker({
   onCancel,
   onConfirm,
 }: MapPickerProps): React.JSX.Element {
+  const insets = useSafeAreaInsets();
+
   return (
     <Modal visible={visible} animationType="slide" onRequestClose={onCancel}>
-      <View style={styles.screen}>
+      <View style={[styles.screen, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
         {visible ? (
           <WebView
             originWhitelist={['*']}

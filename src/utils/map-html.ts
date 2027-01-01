@@ -19,7 +19,7 @@ export interface MapPoint {
 export interface MapHtmlOptions {
   /** Titik awal peta; `null` memakai posisi pengguna kalau tersedia. */
   center?: MapPoint | null;
-  /** Zoom awal Leaflet (1–19). */
+  /** Zoom awal Leaflet (1–19); hanya dipakai bila `center` diketahui. */
   zoom?: number;
   /**
    * Teks tombol konfirmasi; `confirmLabel` kosong berarti peta hanya untuk
@@ -49,6 +49,8 @@ const INDONESIA_BOUNDS: [number, number][] = [
 
 /** Titik tengah Indonesia, dipakai bila tidak ada posisi sama sekali. */
 const FALLBACK_CENTER: MapPoint = { latitude: -2.5, longitude: 118 };
+/** Titik itu ada di laut, jadi zoom-nya harus cukup jauh untuk melihat pulau. */
+const FALLBACK_ZOOM = 5;
 
 /** Pesan yang dikirim halaman ke aplikasi lewat `postMessage`. */
 export type MapMessage =
@@ -67,6 +69,7 @@ export type MapMessage =
  */
 function mapScript(options: MapHtmlOptions): string {
   const center = options.center ?? FALLBACK_CENTER;
+  const zoom = options.center ? (options.zoom ?? 16) : FALLBACK_ZOOM;
 
   return `
 (function () {
@@ -80,8 +83,11 @@ function mapScript(options: MapHtmlOptions): string {
     else window.parent.postMessage(text, '*');
   }
 
-  var map = L.map('map', { zoomControl: true, attributionControl: true })
-    .setView(center, ${options.zoom ?? 16});
+  var map = L.map('map', { zoomControl: false, attributionControl: true })
+    .setView(center, ${zoom});
+
+  // Di bawah kiri supaya tidak menutupi petunjuk di atas peta.
+  L.control.zoom({ position: 'bottomleft' }).addTo(map);
 
   L.tileLayer(${JSON.stringify(OSM_TILES)}, {
     maxZoom: 19,

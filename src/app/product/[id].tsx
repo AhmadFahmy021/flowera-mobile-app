@@ -62,7 +62,6 @@ export default function ProductDetailScreen(): React.JSX.Element {
   const [selectedImageKey, setSelectedImageKey] = useState<string>('');
   const [selectedAddons, setSelectedAddons] = useState<ProductAddon[]>([]);
   const [addingToCart, setAddingToCart] = useState<boolean>(false);
-  const [isSaved, setIsSaved] = useState<boolean>(false);
   const [reviewQuery, setReviewQuery] = useState<string>('');
   const [showAllReviews, setShowAllReviews] = useState<boolean>(false);
 
@@ -80,7 +79,6 @@ export default function ProductDetailScreen(): React.JSX.Element {
         const initialVariant = found?.variants[0] ?? null;
         setProduct(found);
         setSelectedAddons([]);
-        setIsSaved(false);
         setReviewQuery('');
         setShowAllReviews(false);
         setSelectedImageKey(initialVariant ? `variant-${initialVariant.id}` : '');
@@ -176,10 +174,6 @@ export default function ProductDetailScreen(): React.JSX.Element {
     router.replace('/home');
   };
 
-  const handleOpenChat = (): void => {
-    Alert.alert('Chat', `Mulai chat dengan ${product?.store.name ?? 'penjual'}.`);
-  };
-
   const handleOpenCart = (): void => {
     router.push(isAuthenticated ? '/cart' : '/login');
   };
@@ -233,10 +227,6 @@ export default function ProductDetailScreen(): React.JSX.Element {
       },
     ]);
     router.push('/checkout');
-  };
-
-  const handleMore = (): void => {
-    Alert.alert('Opsi Produk', 'Bagikan produk, laporkan, atau simpan ke favorit.');
   };
 
   const renderContent = (): React.JSX.Element => {
@@ -321,22 +311,14 @@ export default function ProductDetailScreen(): React.JSX.Element {
                 ) : null}
               </View>
 
-              <View style={styles.heroHeaderRight}>
-                <TouchableOpacity
-                  style={styles.heroIconButton}
-                  onPress={handleOpenCart}
-                  activeOpacity={0.8}
-                  accessibilityRole="button"
-                  accessibilityLabel="Buka keranjang">
-                  <MaterialIcons name="shopping-cart" size={19} color={Colors.onSurface} />
-                </TouchableOpacity>
-                <TouchableOpacity
-                  style={styles.heroIconButton}
-                  onPress={handleMore}
-                  activeOpacity={0.8}>
-                  <MaterialIcons name="more-horiz" size={20} color={Colors.onSurface} />
-                </TouchableOpacity>
-              </View>
+              <TouchableOpacity
+                style={styles.heroIconButton}
+                onPress={handleOpenCart}
+                activeOpacity={0.8}
+                accessibilityRole="button"
+                accessibilityLabel="Buka keranjang">
+                <MaterialIcons name="shopping-cart" size={19} color={Colors.onSurface} />
+              </TouchableOpacity>
             </View>
 
             <View style={[styles.imageCounter, { top: Math.max(insets.top, 10) + 52 }]}>
@@ -412,85 +394,37 @@ export default function ProductDetailScreen(): React.JSX.Element {
                   </View>
                 ) : null}
               </View>
-              <View style={styles.priceMeta}>
-                {product.sold > 0 ? (
-                  <Text style={styles.soldText}>{product.sold} Terjual</Text>
-                ) : null}
-                <TouchableOpacity
-                  style={styles.favoriteButton}
-                  onPress={() => setIsSaved((saved) => !saved)}
-                  activeOpacity={0.7}
-                  accessibilityRole="button"
-                  accessibilityLabel="Simpan ke favorit"
-                  accessibilityState={{ selected: isSaved }}>
-                  <MaterialIcons
-                    name={isSaved ? 'favorite' : 'favorite-border'}
-                    size={20}
-                    color={Colors.primary}
-                  />
-                </TouchableOpacity>
-              </View>
+              {product.sold > 0 ? (
+                <Text style={styles.soldText}>{product.sold} Terjual</Text>
+              ) : null}
             </View>
 
-            <TouchableOpacity
-              style={styles.installmentRow}
-              onPress={() =>
-                Alert.alert(
-                  'Cicilan',
-                  `Cicilan 0% selama 3 bulan: ${formatRupiah(Math.round(variantPrice / 3))} per bulan.`
-                )
-              }
-              activeOpacity={0.8}>
-              <MaterialIcons name="credit-card" size={16} color={Colors.primary} />
-              <Text style={styles.installmentText}>
-                Cicilan 0% · 3x {formatRupiah(Math.round(variantPrice / 3))}
-              </Text>
-              <MaterialIcons name="chevron-right" size={16} color={Colors.onSurfaceVariant} />
-            </TouchableOpacity>
-
             <View style={styles.infoCard}>
-              <TouchableOpacity
-                style={styles.infoRow}
-                onPress={() =>
-                  Alert.alert(
-                    'Pengiriman',
-                    `Estimasi tiba ${deliveryEta}. Ongkir dihitung dari alamat dan kurir yang kamu pilih saat checkout.`
-                  )
-                }
-                activeOpacity={0.8}>
+              <View style={styles.infoRow}>
                 <MaterialIcons name="local-shipping" size={20} color={Colors.secondary} />
                 <View style={styles.infoBody}>
                   <Text style={styles.infoTitle}>Estimasi tiba {deliveryEta}</Text>
                   <Text style={styles.infoHint}>Ongkir dan kurir dipilih saat checkout.</Text>
                 </View>
-                <MaterialIcons name="chevron-right" size={18} color={Colors.onSurfaceVariant} />
-              </TouchableOpacity>
+              </View>
             </View>
 
             <View style={styles.infoCard}>
-              <TouchableOpacity
-                style={styles.infoRow}
-                onPress={() => Alert.alert('Jaminan', 'Bebas pengembalian bila bunga tidak segar.')}
-                activeOpacity={0.8}>
+              <View style={styles.infoRow}>
                 <MaterialIcons name="verified-user" size={20} color={Colors.secondary} />
                 <View style={styles.infoBody}>
                   <Text style={styles.infoStrong}>Bebas Pengembalian</Text>
                   <Text style={styles.infoHint}>Garansi kesegaran 3 hari setelah diterima.</Text>
                 </View>
-                <MaterialIcons name="chevron-right" size={18} color={Colors.onSurfaceVariant} />
-              </TouchableOpacity>
+              </View>
               <View style={styles.infoDivider} />
-              <TouchableOpacity
-                style={styles.infoRow}
-                onPress={() => Alert.alert('Pembayaran', 'Transaksi terproteksi Flowera.')}
-                activeOpacity={0.8}>
+              <View style={styles.infoRow}>
                 <MaterialIcons name="account-balance-wallet" size={20} color={Colors.secondary} />
                 <View style={styles.infoBody}>
                   <Text style={styles.infoStrong}>Pembayaran Aman</Text>
                   <Text style={styles.infoHint}>Dana diteruskan ke toko setelah pesanan tiba.</Text>
                 </View>
-                <MaterialIcons name="chevron-right" size={18} color={Colors.onSurfaceVariant} />
-              </TouchableOpacity>
+              </View>
             </View>
 
             {product.addons.length > 0 ? (
@@ -564,7 +498,6 @@ export default function ProductDetailScreen(): React.JSX.Element {
                   <Text style={styles.storeName}>{product.store.name}</Text>
                   <Text style={styles.storeCity}>{product.store.city}</Text>
                 </View>
-                <MaterialIcons name="chevron-right" size={18} color={Colors.onSurfaceVariant} />
               </View>
             </View>
 
@@ -629,10 +562,6 @@ export default function ProductDetailScreen(): React.JSX.Element {
         </ScrollView>
 
         <View style={[styles.bottomBar, { paddingBottom: Math.max(insets.bottom, 10) }]}>
-          <TouchableOpacity style={styles.bottomIcon} onPress={handleOpenChat} activeOpacity={0.8}>
-            <MaterialIcons name="chat-bubble-outline" size={22} color={Colors.onSurface} />
-            <Text style={styles.bottomIconLabel}>Chat</Text>
-          </TouchableOpacity>
           <TouchableOpacity
             style={styles.bottomCart}
             onPress={() => void handleAddToCart()}
@@ -744,10 +673,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 8,
-  },
-  heroHeaderRight: {
-    flexDirection: 'row',
-    gap: 6,
   },
   heroIconButton: {
     width: 36,
@@ -930,38 +855,10 @@ const styles = StyleSheet.create({
     fontSize: 11,
     color: Colors.tertiary,
   },
-  priceMeta: {
-    alignItems: 'flex-end',
-    gap: 6,
-  },
   soldText: {
     fontFamily: Fonts.body,
     fontSize: 11,
     color: Colors.onSurfaceVariant,
-  },
-  favoriteButton: {
-    width: 34,
-    height: 34,
-    borderRadius: Radius.full,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: Colors.surfaceContainerLow,
-  },
-
-  installmentRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    borderRadius: Radius.sm,
-    backgroundColor: Colors.surfaceContainerLow,
-  },
-  installmentText: {
-    flex: 1,
-    fontFamily: Fonts.bodyMedium,
-    fontSize: 12,
-    color: Colors.onSurface,
   },
 
   infoCard: {
@@ -1201,18 +1098,6 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
     borderTopColor: Colors.surfaceContainerHigh,
     ...ShadowFloat,
-  },
-  bottomIcon: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 2,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-  },
-  bottomIconLabel: {
-    fontFamily: Fonts.bodyMedium,
-    fontSize: 10,
-    color: Colors.onSurface,
   },
   bottomCart: {
     alignItems: 'center',

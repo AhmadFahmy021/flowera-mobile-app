@@ -8,7 +8,6 @@ import {
   ScrollView,
   StyleSheet,
   Text,
-  TouchableOpacity,
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -27,7 +26,6 @@ export default function LoginScreen(): React.JSX.Element {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [errorMessage, setErrorMessage] = useState('');
-  const [infoMessage, setInfoMessage] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
   const handleLoginSubmit = async (): Promise<void> => {
@@ -53,13 +51,6 @@ export default function LoginScreen(): React.JSX.Element {
     } finally {
       setSubmitting(false);
     }
-  };
-
-  const handleForgotPassword = (): void => {
-    setErrorMessage('');
-    setInfoMessage(
-      'Reset password lewat aplikasi belum tersedia. Silakan hubungi admin Flowera untuk bantuan.'
-    );
   };
 
   return (
@@ -104,13 +95,6 @@ export default function LoginScreen(): React.JSX.Element {
               </View>
             ) : null}
 
-            {infoMessage ? (
-              <View style={styles.infoBanner}>
-                <MaterialIcons name="mark-email-read" size={20} color={Colors.primary} />
-                <Text style={styles.infoText}>{infoMessage}</Text>
-              </View>
-            ) : null}
-
             <View style={styles.form}>
               <FormField
                 label="Email"
@@ -129,13 +113,6 @@ export default function LoginScreen(): React.JSX.Element {
                 icon="lock"
                 secureTextEntry
               />
-
-              <TouchableOpacity
-                style={styles.forgotButton}
-                activeOpacity={0.7}
-                onPress={handleForgotPassword}>
-                <Text style={styles.forgotText}>Lupa Password?</Text>
-              </TouchableOpacity>
 
               <PrimaryButton
                 label="Masuk"
@@ -233,33 +210,8 @@ const styles = StyleSheet.create({
     color: Colors.error,
     flex: 1,
   },
-  infoBanner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    backgroundColor: Colors.primaryContainer,
-    borderRadius: Radius.md,
-    paddingVertical: 10,
-    paddingHorizontal: 14,
-  },
-  infoText: {
-    fontFamily: Fonts.body,
-    fontSize: 13,
-    color: Colors.onPrimaryContainer,
-    flex: 1,
-  },
   form: {
     gap: 16,
-  },
-  forgotButton: {
-    alignSelf: 'flex-end',
-    marginTop: -4,
-    marginBottom: 4,
-  },
-  forgotText: {
-    fontFamily: Fonts.bodyMedium,
-    fontSize: 13,
-    color: Colors.primary,
   },
   hintCard: {
     flexDirection: 'row',

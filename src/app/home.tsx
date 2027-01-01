@@ -5,7 +5,6 @@ import { router } from 'expo-router';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
   Animated,
   Platform,
   ScrollView,
@@ -15,7 +14,6 @@ import {
   TouchableOpacity,
   useWindowDimensions,
   View,
-  type GestureResponderEvent,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -70,7 +68,6 @@ export default function HomeScreen(): React.JSX.Element {
   const [currentSlide, setCurrentSlide] = useState<number>(0);
   const [activeCategory, setActiveCategory] = useState<number | null>(null);
   const [activeTab, setActiveTab] = useState<ExploreTab>('products');
-  const [savedIds, setSavedIds] = useState<number[]>([]);
   const [query, setQuery] = useState<string>('');
   const [debouncedQuery, setDebouncedQuery] = useState<string>('');
 
@@ -137,20 +134,8 @@ export default function HomeScreen(): React.JSX.Element {
     });
   };
 
-  const handleToggleSaved = (productId: number): void => {
-    setSavedIds((previous) =>
-      previous.includes(productId)
-        ? previous.filter((savedId) => savedId !== productId)
-        : [...previous, productId]
-    );
-  };
-
   const handleShopCollection = (): void => {
     scrollRef.current?.scrollTo({ y: catalogOffset.current, animated: true });
-  };
-
-  const handleCustomBouquet = (): void => {
-    Alert.alert('Buket Custom', 'Fitur buket custom belum tersedia di aplikasi.');
   };
 
   const handleNavPress = (key: NavItem['key']): void => {
@@ -295,13 +280,6 @@ export default function HomeScreen(): React.JSX.Element {
                 onPress={() => setActiveCategory(category.id)}
               />
             ))}
-            <TouchableOpacity
-              style={[styles.chip, styles.chipCustom]}
-              onPress={handleCustomBouquet}
-              activeOpacity={0.85}>
-              <MaterialIcons name="brush" size={16} color={Colors.onPrimary} />
-              <Text style={styles.chipLabelActive}>Buket Custom</Text>
-            </TouchableOpacity>
           </ScrollView>
         </View>
 
@@ -338,9 +316,7 @@ export default function HomeScreen(): React.JSX.Element {
                   <ProductCard
                     key={product.id}
                     product={product}
-                    isSaved={savedIds.includes(product.id)}
                     onPress={() => handleOpenProduct(product)}
-                    onToggleSaved={handleToggleSaved}
                   />
                 ))}
               </View>
@@ -358,11 +334,7 @@ export default function HomeScreen(): React.JSX.Element {
           ) : (
             <View style={styles.floristList}>
               {florists.map((florist) => (
-                <FloristCard
-                  key={florist.id}
-                  florist={florist}
-                  onVisit={() => Alert.alert('Toko', `Halaman ${florist.name} belum tersedia.`)}
-                />
+                <FloristCard key={florist.id} florist={florist} />
               ))}
             </View>
           )}
@@ -469,20 +441,11 @@ function ErrorCard({
 
 function ProductCard({
   product,
-  isSaved,
   onPress,
-  onToggleSaved,
 }: {
   product: HomeProduct;
-  isSaved: boolean;
   onPress: () => void;
-  onToggleSaved: (productId: number) => void;
 }): React.JSX.Element {
-  const handleFavoritePress = (event: GestureResponderEvent): void => {
-    event.stopPropagation();
-    onToggleSaved(product.id);
-  };
-
   return (
     <TouchableOpacity style={styles.card} onPress={onPress} activeOpacity={0.9}>
       <View style={styles.cardImageWrap}>
@@ -498,18 +461,6 @@ function ProductCard({
             <MaterialIcons name="local-florist" size={48} color={Colors.outline} />
           </View>
         )}
-        <TouchableOpacity
-          style={styles.favoriteButton}
-          onPress={handleFavoritePress}
-          activeOpacity={0.8}
-          accessibilityRole="button"
-          accessibilityLabel={isSaved ? 'Hapus dari favorit' : 'Simpan ke favorit'}>
-          <MaterialIcons
-            name={isSaved ? 'favorite' : 'favorite-border'}
-            size={20}
-            color={Colors.error}
-          />
-        </TouchableOpacity>
       </View>
 
       <View style={styles.cardBody}>
@@ -548,13 +499,7 @@ function ProductCard({
   );
 }
 
-function FloristCard({
-  florist,
-  onVisit,
-}: {
-  florist: HomeStore;
-  onVisit: () => void;
-}): React.JSX.Element {
+function FloristCard({ florist }: { florist: HomeStore }): React.JSX.Element {
   return (
     <View style={styles.floristCard}>
       <View style={styles.floristHeader}>
@@ -574,9 +519,6 @@ function FloristCard({
           <Text style={styles.floristLocation}>{florist.city} • Mitra Flowera</Text>
         </View>
       </View>
-      <TouchableOpacity style={styles.floristButton} onPress={onVisit} activeOpacity={0.85}>
-        <Text style={styles.floristButtonLabel}>Kunjungi Toko</Text>
-      </TouchableOpacity>
     </View>
   );
 }
@@ -758,10 +700,6 @@ const styles = StyleSheet.create({
     borderColor: Colors.primary,
     backgroundColor: Colors.primary,
   },
-  chipCustom: {
-    borderColor: Colors.primary,
-    backgroundColor: Colors.primary,
-  },
   chipLabel: {
     fontFamily: Fonts.bodyMedium,
     fontSize: 14,
@@ -826,14 +764,6 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  favoriteButton: {
-    position: 'absolute',
-    top: 12,
-    right: 12,
-    padding: 8,
-    borderRadius: Radius.full,
-    backgroundColor: 'rgba(255, 255, 255, 0.8)',
   },
   cardBody: {
     padding: 16,
@@ -951,7 +881,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 16,
-    marginBottom: 16,
   },
   floristAvatar: {
     width: 64,
@@ -981,19 +910,6 @@ const styles = StyleSheet.create({
     fontFamily: Fonts.body,
     fontSize: 12,
     color: Colors.outline,
-  },
-  floristButton: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 8,
-    borderRadius: Radius.sm,
-    borderWidth: 1,
-    borderColor: Colors.secondary,
-  },
-  floristButtonLabel: {
-    fontFamily: Fonts.bodySemiBold,
-    fontSize: 12,
-    color: Colors.secondary,
   },
 
   bottomNav: {

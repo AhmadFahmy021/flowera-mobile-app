@@ -1,6 +1,7 @@
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import { router } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
 import React, { useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -86,6 +87,7 @@ export default function AvatarCameraScreen(): React.JSX.Element {
 
   return (
     <View style={styles.screen}>
+      <StatusBar style="light" />
       <CameraView
         ref={camera}
         style={styles.camera}

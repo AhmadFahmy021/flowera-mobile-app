@@ -13,6 +13,7 @@ import {
 } from '@expo-google-fonts/playfair-display';
 import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
+import { StatusBar } from 'expo-status-bar';
 import React, { useEffect } from 'react';
 
 import { AuthProvider, useAuth } from '@/contexts/auth-context';
@@ -103,6 +104,8 @@ export default function RootLayout() {
 
   return (
     <AuthProvider>
+      {/* Layar berlatar terang, jadi ikonnya gelap; kamera memakai gaya sendiri. */}
+      <StatusBar style="dark" />
       <PushProvider>
         <CartProvider>
           <RootNavigator fontsReady={fontsLoaded || Boolean(fontError)} />

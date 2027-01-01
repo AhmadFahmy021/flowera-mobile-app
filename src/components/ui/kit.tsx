@@ -128,10 +128,20 @@ export function Field({
   );
 }
 
+export interface SelectOption {
+  id: string;
+  name: string;
+  /** Baris kecil di bawah nama. */
+  detail?: string;
+  /** Teks di sisi kanan, mis. harga. */
+  trailing?: string;
+}
+
 export function SelectField({
   label,
   hint,
   value,
+  selectedId,
   placeholder = 'Pilih',
   options,
   loading = false,
@@ -141,11 +151,13 @@ export function SelectField({
   label: string;
   hint?: string;
   value?: string | null;
+  /** Isi bila nama pilihan bisa kembar; tanpa ini pilihan aktif dicocokkan lewat nama. */
+  selectedId?: string;
   placeholder?: string;
-  options: { id: string; name: string }[];
+  options: SelectOption[];
   loading?: boolean;
   disabled?: boolean;
-  onSelect: (option: { id: string; name: string }) => void;
+  onSelect: (option: SelectOption) => void;
 }): React.JSX.Element {
   const [open, setOpen] = React.useState(false);
   const enabled = !disabled && !loading && options.length > 0;
@@ -157,6 +169,8 @@ export function SelectField({
         style={[styles.input, styles.selectInput, !enabled ? styles.selectDisabled : null]}
         activeOpacity={0.7}
         disabled={!enabled}
+        accessibilityRole="button"
+        accessibilityLabel={`${label}: ${value || placeholder}`}
         onPress={() => setOpen(true)}>
         <Text
           style={[styles.selectValue, value ? null : styles.selectPlaceholder]}
@@ -191,8 +205,16 @@ export function SelectField({
                     setOpen(false);
                     onSelect(option);
                   }}>
-                  <Text style={styles.sheetOptionText}>{option.name}</Text>
-                  {option.name === value ? (
+                  <View style={styles.sheetOptionBody}>
+                    <Text style={styles.sheetOptionText}>{option.name}</Text>
+                    {option.detail ? (
+                      <Text style={styles.fieldHint}>{option.detail}</Text>
+                    ) : null}
+                  </View>
+                  {option.trailing ? (
+                    <Text style={styles.sheetOptionTrailing}>{option.trailing}</Text>
+                  ) : null}
+                  {(selectedId === undefined ? option.name === value : option.id === selectedId) ? (
                     <MaterialIcons name="check" size={18} color={Colors.primary} />
                   ) : null}
                 </TouchableOpacity>
@@ -532,7 +554,9 @@ const styles = StyleSheet.create({
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: Colors.outlineVariant,
   },
-  sheetOptionText: { flex: 1, fontFamily: Fonts.body, fontSize: 13, color: Colors.onSurface },
+  sheetOptionBody: { flex: 1, gap: 2 },
+  sheetOptionText: { fontFamily: Fonts.body, fontSize: 13, color: Colors.onSurface },
+  sheetOptionTrailing: { fontFamily: Fonts.bodySemiBold, fontSize: 12, color: Colors.primary },
   emptyText: {
     fontFamily: Fonts.body,
     fontSize: 12,

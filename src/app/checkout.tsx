@@ -18,6 +18,7 @@ import {
   PageScroll,
   ScreenHeader,
   SectionTitle,
+  SelectField,
   sharedStyles,
 } from '@/components/ui/kit';
 import { resolveAssetUrl } from '@/constants/api';
@@ -289,7 +290,7 @@ export default function CheckoutScreen(): React.JSX.Element {
         ) : null}
 
         {preview?.shipping_options.map((option) => {
-          const selected = shippingRows.find((row) => row.storeId === option.store_id)?.index;
+          const selected = shippingRows.find((row) => row.storeId === option.store_id);
           return (
             <Card key={option.store_id} style={sharedStyles.gap}>
               <View style={sharedStyles.between}>
@@ -301,37 +302,31 @@ export default function CheckoutScreen(): React.JSX.Element {
               </View>
               {option.shipping.length === 0 ? (
                 <Text style={sharedStyles.muted}>Tidak ada layanan kurir untuk rute ini.</Text>
-              ) : null}
-              {option.shipping.map((cost, index) => {
-                const active = index === selected;
-                return (
-                  <TouchableOpacity
-                    key={`${cost.code}-${cost.service}-${index}`}
-                    style={[styles.shippingOption, active ? styles.shippingOptionActive : null]}
-                    onPress={() =>
-                      setSelectedShipping((current) => ({
-                        ...current,
-                        [String(option.store_id)]: index,
-                      }))
-                    }
-                    activeOpacity={0.8}>
-                    <View style={styles.shippingText}>
-                      <Text style={styles.shippingName}>
-                        {cost.name} · {cost.service}
-                      </Text>
-                      <Text style={sharedStyles.muted}>
-                        {cost.description || 'Layanan kurir'} · {cost.etd || '-'} hari
-                      </Text>
-                    </View>
-                    <Text style={styles.shippingCost}>{formatRupiah(Number(cost.cost ?? 0))}</Text>
-                    <MaterialIcons
-                      name={active ? 'radio-button-checked' : 'radio-button-unchecked'}
-                      size={18}
-                      color={active ? Colors.primary : Colors.outline}
-                    />
-                  </TouchableOpacity>
-                );
-              })}
+              ) : (
+                <SelectField
+                  label="Kurir"
+                  value={selected?.cost ? courierName(selected.cost) : null}
+                  selectedId={selected ? String(selected.index) : undefined}
+                  hint={
+                    selected?.cost
+                      ? `${formatRupiah(Number(selected.cost.cost ?? 0))} · ${etdLabel(selected.cost.etd)}`
+                      : undefined
+                  }
+                  placeholder="Pilih kurir"
+                  options={option.shipping.map((cost, index) => ({
+                    id: String(index),
+                    name: courierName(cost),
+                    detail: [cost.description, etdLabel(cost.etd)].filter(Boolean).join(' · '),
+                    trailing: formatRupiah(Number(cost.cost ?? 0)),
+                  }))}
+                  onSelect={(picked) =>
+                    setSelectedShipping((current) => ({
+                      ...current,
+                      [String(option.store_id)]: Number(picked.id),
+                    }))
+                  }
+                />
+              )}
             </Card>
           );
         })}
@@ -471,6 +466,16 @@ function AddressOption({
   );
 }
 
+function courierName(cost: ShippingCost): string {
+  return [cost.name, cost.service].filter(Boolean).join(' · ') || 'Layanan kurir';
+}
+
+/** Lama kirim dari API bentuknya beragam: "4 day", "2-4 day", "-", atau kosong. */
+function etdLabel(etd?: string): string {
+  const days = etd?.match(/\d+(?:\s*-\s*\d+)?/)?.[0].replace(/\s/g, '');
+  return days ? `${days} hari` : 'Estimasi belum tersedia';
+}
+
 function addressLine(address: Address): string {
   return [
     address.address,
@@ -533,7 +538,6 @@ const styles = StyleSheet.create({
   shippingOptionActive: { borderColor: Colors.primary, backgroundColor: Colors.primaryFixed },
   shippingText: { flex: 1, gap: 2 },
   shippingName: { fontFamily: Fonts.bodySemiBold, fontSize: 12, color: Colors.onSurface },
-  shippingCost: { fontFamily: Fonts.bodySemiBold, fontSize: 12, color: Colors.primary },
   summaryValue: { fontFamily: Fonts.bodyMedium, fontSize: 12, color: Colors.onSurface },
   summaryStrong: { fontFamily: Fonts.bodyBold, fontSize: 14, color: Colors.primary },
 });

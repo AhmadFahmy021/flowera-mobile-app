@@ -114,8 +114,9 @@ Penjelasan struktur kode, alur data, dan pemetaan ke modul praktikum ada di
 - Tap notifikasi membuka detail pesanan: `src/hooks/use-notification-observer.ts`.
 
 Kunci service account Firebase diunggah lewat `npx eas-cli@latest credentials` dan
-**tidak boleh** di-commit. `google-services.json` boleh ikut repo karena bukan kunci
-rahasia dan dibutuhkan saat build.
+**tidak boleh** di-commit. `google-services.json` juga tidak ikut repo. Untuk build
+sendiri, unduh dari Firebase Console (package `com.flowera.praktikum`) dan simpan di
+folder utama proyek.
 
 </details>
 

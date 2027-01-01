@@ -57,6 +57,9 @@ example
 /android
 
 # Firebase service account key (FCM V1) — rahasia, jangan di-commit.
-# google-services.json boleh di-commit (bukan rahasia) agar ikut ke EAS Build.
 *-firebase-adminsdk-*.json
 service-account*.json
+
+# Konfigurasi Firebase Android. Simpan di laptop saja; EAS Build tetap
+# menerimanya karena .easignore tidak mengecualikannya.
+google-services.json
